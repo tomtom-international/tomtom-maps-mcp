@@ -26,8 +26,8 @@ importers:
         specifier: ^0.16.1
         version: 0.16.1
       '@tomtom-org/maps-sdk':
-        specifier: 1.0.0-rc.7
-        version: 1.0.0-rc.7(@turf/turf@7.4.0)(culori@4.0.2)(lodash-es@4.18.1)(maplibre-gl@6.15.0)(zod@4.6.7)
+        specifier: 1.0.0
+        version: 1.0.0(@turf/turf@7.4.0)(culori@4.0.2)(lodash-es@4.18.1)(maplibre-gl@6.15.0)(zod@4.6.7)
       '@turf/turf':
         specifier: ^7.4.0
         version: 7.4.0
@@ -963,8 +963,8 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
-  '@tomtom-org/maps-sdk@1.0.0-rc.7':
-    resolution: {integrity: sha512-2j74YbYRg4Z8/kNERTqpI8x9mugQRK5zF54Ait0j2X7iuP+eQRv9vSOzOCVVxIYjudU+zSpWFvzZ4WyIZIyVXQ==}
+  '@tomtom-org/maps-sdk@1.0.0':
+    resolution: {integrity: sha512-NTP/OFCycTyFP5/HXBAVgmjGIN1mE5EQESZch0qR5N1ONsnF2O4dMAbEh9yJORkOhxFqYFbsUOGcAxuzaA4VIg==}
     engines: {node: '>=22'}
     peerDependencies:
       '@turf/turf': ^7.4.0
@@ -3854,7 +3854,7 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@tomtom-org/maps-sdk@1.0.0-rc.7(@turf/turf@7.4.0)(culori@4.0.2)(lodash-es@4.18.1)(maplibre-gl@6.15.0)(zod@4.6.7)':
+  '@tomtom-org/maps-sdk@1.0.0(@turf/turf@7.4.0)(culori@4.0.2)(lodash-es@4.18.1)(maplibre-gl@6.15.0)(zod@4.6.7)':
     dependencies:
       '@turf/turf': 7.4.0
       culori: 4.0.2
