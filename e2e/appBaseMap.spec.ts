@@ -21,7 +21,8 @@
  * - Every TomTom request carries the key and the user agent the server gave the app.
  * - The theme toggle asks for the light style, then the dark one.
  * - The traffic toggle turns the flow tiles on, and incidents come in the app's language.
- * - TomTom answers every request, and none is blocked, by the app's CSP or otherwise.
+ * - TomTom answers every request, and none fails on the way. A request the app's CSP blocks is
+ *   never sent, so it shows as the tiles above missing.
  *
  * Tool calls replay the snapshots' recorded results; the map, its tiles included, is live.
  * A screenshot of each theme goes to the HTML report, which the quality checks upload as
@@ -58,7 +59,7 @@ interface TomTomRequest {
   userAgent: string | undefined;
 }
 
-/** Everything the app's map asks TomTom for, and every request TomTom refused or that never left. */
+/** Everything the app's map asks TomTom for, and every request TomTom refused or that failed on the way. */
 function watchTomTom(page: Page) {
   const requests: TomTomRequest[] = [];
   const refused: string[] = [];
@@ -167,7 +168,7 @@ test.describe("App base maps", () => {
       expect(otherAgent, `requests without the app's user agent, ${agent}`).toEqual([]);
 
       expect(refused, "requests TomTom refused").toEqual([]);
-      expect(failed, "requests that never reached TomTom").toEqual([]);
+      expect(failed, "requests that failed on the way to TomTom").toEqual([]);
     });
   }
 });
