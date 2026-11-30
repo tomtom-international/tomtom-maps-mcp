@@ -3,11 +3,11 @@
  * Licensed under the Apache License, Version 2.0
  */
 
-import type { PlacesModule, TomTomMap } from "@tomtom-org/maps-sdk/map";
-import { type LngLatLike, Popup, type PropertyValueSpecification } from "maplibre-gl";
+import type { Place } from "@tomtom-org/maps-sdk/core";
+import type { PlaceLayersConfig, PlacesModule, TomTomMap } from "@tomtom-org/maps-sdk/map";
+import { type ExpressionSpecification, Popup } from "maplibre-gl";
 
 let activePopup: Popup | null = null;
-let hidePaintApplied = false;
 
 const POI_POPUP_STYLES = `
   .poi-popup-container {
@@ -86,60 +86,42 @@ export function injectPoiPopupStyles(): void {
   document.head.appendChild(style);
 }
 
-/**
- * Makes the places layers honour the `hidden` feature state, so the marker
- * under an open popup can be faded out.
- */
-function applyHidePaint(map: TomTomMap, layerIDs: string[]): void {
-  const expr: PropertyValueSpecification<number> = [
-    "case",
-    ["boolean", ["feature-state", "hidden"], false],
-    0,
-    1,
-  ];
-  for (const layerId of layerIDs) {
-    // Only symbol layers carry icon/text opacity. The places source also has
-    // circle and line layers (cluster badges, connection lines), which render
-    // no individual marker and reject these properties.
-    if (map.mapLibreMap.getLayer(layerId)?.type !== "symbol") continue;
-    map.mapLibreMap.setPaintProperty(layerId, "icon-opacity", expr);
-    map.mapLibreMap.setPaintProperty(layerId, "text-opacity", expr);
-  }
-}
+const SHOWN_UNLESS_HIDDEN: ExpressionSpecification = [
+  "case",
+  ["boolean", ["feature-state", "hidden"], false],
+  0,
+  1,
+];
 
 /**
- * Sets up click handlers on PlacesModule to show POI popups
+ * The places layers fading out a place under its open popup, through the `hidden`
+ * feature state. A `PlacesModule` keeps them across style switches.
+ */
+export const POI_POPUP_PLACE_LAYERS: PlaceLayersConfig = Object.fromEntries(
+  (["main", "micro", "selected"] as const).map((layer) => [
+    layer,
+    { paint: { "icon-opacity": SHOWN_UNLESS_HIDDEN, "text-opacity": SHOWN_UNLESS_HIDDEN } },
+  ])
+);
+
+/**
+ * Opens a popup on a clicked place pin, hiding the pin under it. The module must
+ * draw its places with {@link POI_POPUP_PLACE_LAYERS}.
  */
 export function setupPoiPopups(map: TomTomMap, placesModule: PlacesModule): void {
   injectPoiPopupStyles();
 
-  const { sourceID, layerIDs } = placesModule.sourceAndLayerIDs.places;
+  const { sourceID } = placesModule.sourceAndLayerIDs.places;
 
   // Only the place pins open a popup, not cluster badges or connection lines.
   // The SDK shows the pointer cursor over them.
-  placesModule.events.places.on("click", (feature) => {
-    const props = (feature.properties || {}) as Record<string, unknown>;
-    const coords = feature.geometry?.coordinates;
+  placesModule.events.places.on("click", (place) => {
+    activePopup?.remove();
 
-    if (!coords) return;
-
-    if (activePopup) {
-      activePopup.remove();
-    }
-
-    // Apply hide paint expressions once
-    if (!hidePaintApplied) {
-      hidePaintApplied = true;
-      applyHidePaint(map, layerIDs);
-    }
-
-    // Hide the clicked marker
-    const featureId = props.id as string | number | undefined;
+    const featureId = place.properties.id;
     if (featureId) {
       map.mapLibreMap.setFeatureState({ source: sourceID, id: featureId }, { hidden: true });
     }
-
-    const html = buildPopupHtml(props);
 
     activePopup = new Popup({
       closeButton: true,
@@ -147,8 +129,8 @@ export function setupPoiPopups(map: TomTomMap, placesModule: PlacesModule): void
       className: "poi-popup-container",
       offset: [0, 2],
     })
-      .setLngLat(coords as LngLatLike)
-      .setHTML(html)
+      .setLngLat([place.geometry.coordinates[0], place.geometry.coordinates[1]])
+      .setHTML(buildPopupHtml(place.properties))
       .addTo(map.mapLibreMap);
 
     // Show marker again on popup close
@@ -161,25 +143,12 @@ export function setupPoiPopups(map: TomTomMap, placesModule: PlacesModule): void
   });
 }
 
-function buildPopupHtml(props: Record<string, unknown>): string {
-  const poi = (props.poi as Record<string, unknown>) || {};
-  const address = (props.address as Record<string, unknown>) || {};
-
-  const name =
-    (poi.name as string | undefined) ||
-    (address.freeformAddress as string | undefined) ||
-    "Unknown Location";
-  const categoriesArr = poi.categories as string[] | undefined;
-  const categorySetArr = poi.categorySet as Array<{ name?: string }> | undefined;
-  const categories = categoriesArr?.join(", ") || categorySetArr?.[0]?.name || "";
-  const streetName = address.streetName as string | undefined;
-  const streetNumber = address.streetNumber as string | number | undefined;
+function buildPopupHtml({ poi, address }: Place["properties"]): string {
+  const name = poi?.name || address?.freeformAddress || "Unknown Location";
+  const categories = poi?.categories?.join(", ") ?? "";
+  const { streetName, streetNumber } = address ?? {};
   const streetAddress = streetName ? `${streetNumber || ""} ${streetName}`.trim() : "";
-  const cityLine = [
-    address.municipality as string | undefined,
-    address.postalCode as string | undefined,
-    address.countrySubdivision as string | undefined,
-  ]
+  const cityLine = [address?.municipality, address?.postalCode, address?.countrySubdivision]
     .filter(Boolean)
     .join(", ");
 

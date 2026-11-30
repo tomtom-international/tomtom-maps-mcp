@@ -317,6 +317,36 @@ test.describe.serial("Tools — show_ui: true", () => {
   }
 });
 
+// ─── Theme switch ──────────────────────────────────────────────────────────
+
+test.describe("Tools — theme switch", () => {
+  test("locate-place: the pins still fade under an open popup after a theme switch", async ({ connectedPage: page }) => {
+    const app = await runToolWithUI(page, "tomtom-locate-place");
+    await verifyMapRendered(app, { name: "tomtom-locate-place", description: "" });
+    // A pin faded under a popup before the switch, then the switch
+    await verifyMarkerPopup(app, page, POI_POPUP);
+    const appFrame = await innerAppFrame(page);
+    const styleBefore = await appFrame.evaluate(() => (window as any).__e2e_ml.getStyle().sprite);
+    await app.locator(".map-control-btn.theme-btn").click();
+
+    await appFrame.waitForFunction((spriteBefore) => {
+      const ml = (window as any).__e2e_ml;
+      if (!ml?.isStyleLoaded() || ml.isMoving()) return false;
+      const style = ml.getStyle();
+      if (JSON.stringify(style.sprite) === JSON.stringify(spriteBefore)) return false;
+      const pinLayers = style.layers.filter(
+        (l: any) => l.type === "symbol" && /^places-\d+-(main|selected)$/.test(l.id)
+      );
+      return (
+        pinLayers.length === 2 &&
+        pinLayers.every((l: any) =>
+          JSON.stringify(ml.getPaintProperty(l.id, "icon-opacity") ?? null).includes('"hidden"')
+        )
+      );
+    }, styleBefore, { timeout: 30_000 });
+  });
+});
+
 // ─── show_ui: false ────────────────────────────────────────────────────────
 
 test.describe("Tools — show_ui: false", () => {
