@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { bboxCenter } from "@tomtom-org/maps-sdk/core";
 import type { Feature, Position } from "geojson";
 import {
   BusyError,
@@ -827,7 +828,8 @@ export async function renderDynamicMap(options: DynamicMapOptions): Promise<Dyna
 
   if (bbox) {
     const [west, south, east, north] = bbox;
-    center = [(west + east) / 2, (south + north) / 2];
+    const [lon, lat] = bboxCenter(bbox);
+    center = [lon, lat];
     zoom = options.zoom ?? calculateOptimalZoom({ north, south, east, west }, width, height);
   } else if (options.center && options.zoom !== undefined) {
     center = [options.center.lon, options.center.lat];
