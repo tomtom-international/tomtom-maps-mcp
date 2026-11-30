@@ -77,7 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `sample`, the properties of the first two features, with long strings and arrays cut.
 - Compact places drop `id`, and the address parts `freeformAddress` already spells out: `streetName`, `streetNumber`, `postalCode`, and `country` when `countryCode` is there. Distances are whole metres. `response_detail: "full"` keeps them all.
 - `tomtom-data-viz` takes a bare array of GeoJSON Features, in `geojson` or at `data_url`, as well as a FeatureCollection, a Feature or a geometry, a GeometryCollection included.
-- The maps-sdk is 1.0.0-rc.7, with MapLibre GL JS 6.15, which that release requires.
+- The maps-sdk is 1.0.0, its first stable release, with MapLibre GL JS 6.15, which that release requires.
+  - `PUBLIC_HEALTH_TECHNOLOGY_COMPANY` is a POI category, which `tomtom-poi-categories` returns and searches take.
   - Ten POI sub-categories have codes of their own, such as `SCHOOL_GENERIC`, which `tomtom-poi-categories` returns. A place in one of them carries that code rather than its parent's, such as `SCHOOL`.
   - `zh-Hans` and `zh-Hant` get answers in Simplified and Traditional Chinese, and `hi-IN`, `ja-JP`, `en-CA` and `es-MX` are answered where they returned an error.
   - A rate-limited TomTom request waits before it retries, instead of retrying at once.
