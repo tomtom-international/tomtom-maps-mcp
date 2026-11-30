@@ -43,6 +43,8 @@ let mapInitPromise: Promise<void> | null = null;
 let activePopup: Popup | null = null;
 // The SDK removes no module, so each visualization's module outlives it, cleared
 let shownModule: CustomGeoJSONModule | null = null;
+// Each render waits for the one before, so it clears that one's module rather than none
+let rendering: Promise<void> = Promise.resolve();
 
 const app = new App({ name: "TomTom Data Viz", version: "1.0.0" });
 const appData = trackAppData(app, { refetch: true, tool: "tomtom-data-viz" });
@@ -248,7 +250,7 @@ function handleClicks(module: CustomGeoJSONModule, { name, config, data }: VizSo
       expandCluster(sourceID, feature);
       return;
     }
-    const properties = givenProperties(data, module.getShown()[name], feature) ?? {};
+    const properties = givenProperties(data, feature) ?? {};
     showPopup([lngLat.lng, lngLat.lat], properties, config, feature.geometry.type);
   });
 }
@@ -298,8 +300,14 @@ function addTitleOverlay(title: string): void {
   if (mapContainer) mapContainer.appendChild(el);
 }
 
+/** Replaces the visualization shown, once the render before has finished. */
+function renderVisualization(vizData: VizData): Promise<void> {
+  rendering = rendering.catch(() => undefined).then(() => drawVisualization(vizData));
+  return rendering;
+}
+
 /** Draws a visualization through its own module, which keeps its layers across theme switches. */
-async function renderVisualization(vizData: VizData): Promise<void> {
+async function drawVisualization(vizData: VizData): Promise<void> {
   if (!map) return;
 
   await clearLayers();
@@ -314,7 +322,7 @@ async function renderVisualization(vizData: VizData): Promise<void> {
       sources: Object.fromEntries(sources.map(({ name, spec }) => [name, spec])),
     });
     shownModule = module;
-    await Promise.all(sources.map(({ name, data }) => module.show(data, name)));
+    await Promise.all(sources.map(({ name, shown }) => module.show(shown, name)));
     for (const source of sources) handleClicks(module, source);
   }
 
@@ -384,6 +392,7 @@ app.ontoolresult = async (r) => {
 };
 
 app.onteardown = async () => {
+  await rendering.catch(() => undefined);
   await clearLayers();
   return {};
 };

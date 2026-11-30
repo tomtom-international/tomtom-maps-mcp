@@ -187,6 +187,17 @@ async function innerAppFrame(page: Page): Promise<Frame> {
   throw new Error("Could not find the inner app frame");
 }
 
+/** Toggle the map's theme, and wait until the map has the other style and the camera settled. */
+async function switchTheme(app: FrameLocator, page: Page) {
+  const appFrame = await innerAppFrame(page);
+  const spriteBefore = await appFrame.evaluate(() => (window as any).__e2e_ml.getStyle().sprite);
+  await app.locator(".map-control-btn.theme-btn").click();
+  await appFrame.waitForFunction((before) => {
+    const ml = (window as any).__e2e_ml;
+    return !ml.isMoving() && JSON.stringify(ml.getStyle().sprite) !== JSON.stringify(before);
+  }, spriteBefore, { timeout: 30_000 });
+}
+
 /** Wait until the app's own GeoJSON layers render each geometry type, a Multi- variant included. */
 async function verifyDrawn(page: Page, types: string[]) {
   const appFrame = await innerAppFrame(page);
@@ -300,7 +311,12 @@ test.describe.serial("Tools — show_ui: true", () => {
       const app = await runToolWithUI(page, tool.name, tool.input);
       await verifyMapRendered(app, tool);
 
-      if (tool.drawn) await verifyDrawn(page, tool.drawn);
+      // Drawn, then drawn again on the other style: the toggle above can come before the data
+      if (tool.drawn) {
+        await verifyDrawn(page, tool.drawn);
+        await switchTheme(app, page);
+        await verifyDrawn(page, tool.drawn);
+      }
 
       // Marker click → popup (search tools)
       if (tool.popupCheck) {
@@ -325,15 +341,12 @@ test.describe("Tools — theme switch", () => {
     await verifyMapRendered(app, { name: "tomtom-locate-place", description: "" });
     // A pin faded under a popup before the switch, then the switch
     await verifyMarkerPopup(app, page, POI_POPUP);
-    const appFrame = await innerAppFrame(page);
-    const styleBefore = await appFrame.evaluate(() => (window as any).__e2e_ml.getStyle().sprite);
-    await app.locator(".map-control-btn.theme-btn").click();
+    await switchTheme(app, page);
 
-    await appFrame.waitForFunction((spriteBefore) => {
+    const appFrame = await innerAppFrame(page);
+    await appFrame.waitForFunction(() => {
       const ml = (window as any).__e2e_ml;
-      if (!ml?.isStyleLoaded() || ml.isMoving()) return false;
       const style = ml.getStyle();
-      if (JSON.stringify(style.sprite) === JSON.stringify(spriteBefore)) return false;
       const pinLayers = style.layers.filter(
         (l: any) => l.type === "symbol" && /^places-\d+-(main|selected)$/.test(l.id)
       );
@@ -343,7 +356,7 @@ test.describe("Tools — theme switch", () => {
           JSON.stringify(ml.getPaintProperty(l.id, "icon-opacity") ?? null).includes('"hidden"')
         )
       );
-    }, styleBefore, { timeout: 30_000 });
+    }, undefined, { timeout: 30_000 });
   });
 });
 

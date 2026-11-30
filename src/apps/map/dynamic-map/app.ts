@@ -28,6 +28,8 @@ let pendingData: MapState | null = null;
 let activePopup: Popup | null = null;
 // The SDK removes no module, so each map state's module outlives it, cleared
 let shownModule: CustomGeoJSONModule | null = null;
+// Each draw waits for the one before, so it clears that one's module rather than none
+let drawing: Promise<void> = Promise.resolve();
 let polygonLabelMarkers: Marker[] = [];
 let trafficIncidentsModule: TrafficIncidentsModule | null = null;
 
@@ -232,7 +234,7 @@ async function initializeMap(mapState: MapState): Promise<void> {
     externalIncidentsModule: trafficIncidentsModule,
   });
 
-  await drawMapState(mapState);
+  await redraw(mapState);
   mapReady = true;
 
   if (pendingData) {
@@ -445,8 +447,18 @@ async function updateMapState(mapState: MapState): Promise<void> {
     return;
   }
 
-  await clearMap();
-  await drawMapState(mapState);
+  await redraw(mapState);
+}
+
+/** Replaces the map state shown, once the draw before has finished. */
+function redraw(mapState: MapState): Promise<void> {
+  drawing = drawing
+    .catch(() => undefined)
+    .then(async () => {
+      await clearMap();
+      await drawMapState(mapState);
+    });
+  return drawing;
 }
 
 /** Removes the popup and the polygon labels, and clears the shown map state. */
@@ -509,6 +521,7 @@ app.onteardown = async () => {
     trafficIncidentsModule.setVisible(false);
     trafficIncidentsModule = null;
   }
+  await drawing.catch(() => undefined);
   await clearMap();
   return {};
 };

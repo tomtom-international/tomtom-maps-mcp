@@ -30,7 +30,10 @@ export interface ModuleSources {
  * A source with no layer left, or a layer whose source the state lacks, is dropped. The
  * layers lose their ids, which the module of an earlier map state still holds.
  */
-export function moduleSources({ sources, layers }: Pick<MapState, "sources" | "layers">): ModuleSources {
+export function moduleSources({
+  sources,
+  layers,
+}: Pick<MapState, "sources" | "layers">): ModuleSources {
   const sourceData = new Map(Object.entries(sources));
   const config: Record<string, CustomGeoJSONSourceSpec> = {};
   const data: Record<string, FeatureCollection> = {};
@@ -45,6 +48,10 @@ export function moduleSources({ sources, layers }: Pick<MapState, "sources" | "l
   return { config, data };
 }
 
-function moduleLayer({ id: _id, source: _source, ...layer }: LayerDefinition): CustomGeoJSONLayerSpec {
+function moduleLayer({
+  id: _id,
+  source: _source,
+  ...layer
+}: LayerDefinition): CustomGeoJSONLayerSpec {
   return layer;
 }

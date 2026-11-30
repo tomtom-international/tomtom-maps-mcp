@@ -39,10 +39,7 @@ describe("vizSources", () => {
     );
 
     expect(sources).toHaveLength(1);
-    expect(sources[0].data.features.map((feature) => feature.properties?.name)).toEqual([
-      "A",
-      "C",
-    ]);
+    expect(sources[0].data.features.map((feature) => feature.properties?.name)).toEqual(["A", "C"]);
   });
 
   it("ramps a marker's colour and size over its property's range", () => {
@@ -91,27 +88,50 @@ describe("vizSources", () => {
 });
 
 describe("givenProperties", () => {
-  // The module shows copies, each given an id that also lands in its properties
-  const shown: FeatureCollection = {
-    ...STATIONS,
-    features: STATIONS.features.map((feature, index) => ({
-      ...feature,
-      id: index,
-      properties: { ...feature.properties, id: index },
-    })),
-  };
+  // As the module shows a feature: its id copied into its properties
+  const asShown = (feature: Feature): Feature => ({
+    ...feature,
+    properties: { ...feature.properties, id: feature.id },
+  });
+
+  it("shows each feature with its index as its id", () => {
+    const [{ shown }] = sourcesFor({ type: "markers" });
+
+    expect(shown.features.map(({ id }) => id)).toEqual([0, 1, 2]);
+    expect(shown.features.map(({ properties }) => properties)).toEqual(
+      STATIONS.features.map(({ properties }) => properties)
+    );
+  });
 
   it("reads the clicked feature's properties as the data gave them, without the module's id", () => {
-    expect(givenProperties(STATIONS, shown, shown.features[1])).toEqual({
+    const [{ data, shown }] = sourcesFor({ type: "markers" });
+
+    expect(givenProperties(data, asShown(shown.features[1]))).toEqual({
       name: "B",
       kind: "bus",
       riders: 30,
     });
   });
 
-  it("falls back to the clicked feature's properties when the data has no such feature", () => {
-    const stray = point(6, { id: 99, name: "Z" });
+  it("tells apart two features the data gives the same id", () => {
+    const [{ data, shown }] = vizSources({
+      geojson: {
+        type: "FeatureCollection",
+        features: [
+          point(4.8, { id: "NL", name: "North" }),
+          point(4.9, { id: "NL", name: "South" }),
+        ],
+      },
+      layers: [{ type: "markers" }],
+    });
 
-    expect(givenProperties(STATIONS, shown, stray)).toEqual({ id: 99, name: "Z" });
+    expect(givenProperties(data, asShown(shown.features[1]))).toEqual({ id: "NL", name: "South" });
+  });
+
+  it("falls back to the clicked feature's properties when it has no index of the data's", () => {
+    const [{ data }] = sourcesFor({ type: "markers" });
+    const cluster: Feature = { ...point(6, { cluster: true, point_count: 4 }), id: "cluster-7" };
+
+    expect(givenProperties(data, cluster)).toEqual({ cluster: true, point_count: 4 });
   });
 });

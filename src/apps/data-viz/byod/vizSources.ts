@@ -6,27 +6,10 @@
 import type { BBox } from "@tomtom-org/maps-sdk/core";
 import { type CustomGeoJSONSourceSpec, MAP_REGULAR_FONT } from "@tomtom-org/maps-sdk/map";
 import type { Feature, FeatureCollection, GeoJsonProperties } from "geojson";
-import type {
-  ExpressionSpecification,
-  FilterSpecification,
-  LayerSpecification,
-} from "maplibre-gl";
+import type { ExpressionSpecification, FilterSpecification, LayerSpecification } from "maplibre-gl";
+import type { DataVizParams } from "../../../schemas/dataViz/dataVizSchema";
 
-export interface LayerConfig {
-  type: "markers" | "heatmap" | "clusters" | "line" | "fill" | "choropleth";
-  color_property?: string;
-  color_scale?: [string, string];
-  size_property?: string;
-  label_property?: string;
-  popup_fields?: string[];
-  cluster_radius?: number;
-  heatmap_weight?: string;
-  heatmap_intensity?: number;
-  line_width?: number;
-  fill_opacity?: number;
-  filter_property?: string;
-  filter_values?: (string | number)[];
-}
+export type LayerConfig = DataVizParams["layers"][number];
 
 export interface VizData {
   geojson: FeatureCollection;
@@ -41,7 +24,10 @@ export interface VizSource {
   name: string;
   config: LayerConfig;
   spec: CustomGeoJSONSourceSpec;
+  /** The layer's features as the data gave them. */
   data: FeatureCollection;
+  /** Those features as the module shows them, each with its index as its id. */
+  shown: FeatureCollection;
 }
 
 type Paint<Type extends LayerSpecification["type"]> = NonNullable<
@@ -73,22 +59,27 @@ export function vizSources({ geojson, layers }: Pick<VizData, "geojson" | "layer
   return layers.flatMap((config, index) => {
     const data = filterFeatures(geojson, config);
     if (data.features.length === 0) return [];
-    return [{ name: `${config.type}-${index}`, config, spec: sourceSpec(data, config), data }];
+    const shown: FeatureCollection = {
+      type: "FeatureCollection",
+      features: data.features.map((feature, featureIndex) => ({ ...feature, id: featureIndex })),
+    };
+    return [
+      { name: `${config.type}-${index}`, config, spec: sourceSpec(data, config), data, shown },
+    ];
   });
 }
 
 /**
- * The properties a layer's data gave a feature the module shows. The module shows copies, in the
- * data's order, each given an id, which a popup listing every property would otherwise show.
+ * The properties the data gave a feature the module shows, found by the index its id holds. The
+ * module copies that id into the properties, where a popup listing them all would show it, and an
+ * id the data repeats could not tell two features apart.
  */
 export function givenProperties(
-  data: FeatureCollection,
-  shown: FeatureCollection,
+  { features }: FeatureCollection,
   feature: Feature
 ): GeoJsonProperties {
-  const id = feature.properties?.id;
-  const index = shown.features.findIndex((candidate) => candidate.properties?.id === id);
-  return data.features[index]?.properties ?? feature.properties;
+  const given = typeof feature.id === "number" ? features[feature.id] : undefined;
+  return given ? given.properties : feature.properties;
 }
 
 export function filterFeatures(fc: FeatureCollection, config: LayerConfig): FeatureCollection {
