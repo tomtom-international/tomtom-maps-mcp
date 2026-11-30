@@ -46,8 +46,9 @@ test.skip(
   "The app snapshot baselines are Linux's: set APP_SNAPSHOTS=1 to compare against this platform's"
 );
 
-// The traffic app's "Updated … ago" reads the clock, and dates its zone
-test.use({ timezoneId: "Europe/Amsterdam", locale: "en-GB" });
+// The traffic app's "Updated … ago" reads the clock, and dates its zone. Under reduced motion
+// MapLibre jumps rather than flies to a camera, so labels and popups place from one final view
+test.use({ timezoneId: "Europe/Amsterdam", locale: "en-GB", reducedMotion: "reduce" });
 const FIXED_NOW = new Date("2026-11-30T09:00:00Z");
 
 interface Popup {
@@ -238,8 +239,8 @@ async function replayToolCall(page: Page, scenario: Scenario): Promise<{ drawn: 
     const request = route.request().postDataJSON();
     if (request?.method !== "tools/call") return route.continue();
 
-    const { name, arguments: args } = request.params;
-    if (name === "tomtom-report-app-status") reported(args.status);
+    const { name, arguments: toolArguments } = request.params;
+    if (name === "tomtom-report-app-status") reported(toolArguments.status);
     if (name !== scenario.tool) return route.continue();
 
     if (RECORDING) {
@@ -273,7 +274,7 @@ const REVERSE_GEOCODED = {
  */
 async function blankBaseMap(page: Page): Promise<string[]> {
   const unexpected: string[] = [];
-  await page.context().route(/^https:\/\/([a-z]\.)?api\.tomtom\.com\//, (route) => {
+  await page.context().route(/^https:\/\/([\w-]+\.)*api\.tomtom\.com\//, (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname.includes("/assets/")) return route.continue();
     if (pathname.includes("/tile/")) {
@@ -286,13 +287,42 @@ async function blankBaseMap(page: Page): Promise<string[]> {
   return unexpected;
 }
 
-/** Wait until the map has loaded what it asked for and its camera stopped. */
+/**
+ * Wait until the map has loaded what it asked for and its camera stopped, then for the
+ * `idle` after one more frame: labels finish placing and fading only then.
+ */
 async function settled(page: Page) {
   const appFrame = await innerAppFrame(page);
   await appFrame.waitForFunction(() => {
-    const ml = (window as any).__e2e_ml;
-    return ml?.loaded() && !ml.isMoving();
+    const mapLibre = (window as any).__e2e_ml;
+    return mapLibre?.loaded() && !mapLibre.isMoving();
   }, undefined, { timeout: 30_000 });
+  await appFrame.evaluate(() => {
+    const mapLibre = (window as any).__e2e_ml;
+    return new Promise((resolve) => {
+      mapLibre.once("idle", resolve);
+      mapLibre.triggerRepaint();
+    });
+  });
+}
+
+/** Wait until the popup has kept its position and size for two frames in a row. */
+async function popupPlaced(page: Page, selector: string) {
+  const appFrame = await innerAppFrame(page);
+  await appFrame.evaluate(async (popupSelector) => {
+    const box = () => {
+      const popup = document.querySelector(popupSelector)?.closest(".maplibregl-popup");
+      return JSON.stringify([popup?.getBoundingClientRect(), popup?.getAttribute("style")]);
+    };
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    let previous = box();
+    for (let still = 0; still < 2; ) {
+      await frame();
+      const current = box();
+      still = current === previous ? still + 1 : 0;
+      previous = current;
+    }
+  }, selector);
 }
 
 async function expectSnapshot(page: Page, scenario: Scenario, variant: string) {
@@ -322,6 +352,7 @@ test.describe("App snapshots", () => {
         // A popup takes its side of the point from its height when the map last moved
         const appFrame = await innerAppFrame(page);
         await appFrame.evaluate(() => (window as any).__e2e_ml.fire("move"));
+        await popupPlaced(page, selector);
         await expectSnapshot(page, scenario, "popup");
         await app.locator(".maplibregl-popup-close-button").click();
       }

@@ -9,6 +9,9 @@ on:
   pull_request:
     types: [labeled]
 
+permissions:
+  contents: read
+
 jobs:
   update:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'update-app-snapshots'
@@ -39,9 +42,15 @@ jobs:
       - name: Install Chromium for Playwright
         run: pnpm exec playwright install --with-deps chromium
 
-      # The style, sprites and fonts load from TomTom, so the key is needed; the tiles stay empty
+      # The style, sprites and fonts load from TomTom, so the key is needed; the tiles stay empty.
+      # Without it every scenario skips, and the upload would hand back the baselines committed already.
       - name: Render the app snapshots
-        run: pnpm exec playwright test e2e/appSnapshots.spec.ts --update-snapshots=all
+        run: |
+          if [ -z "$TOMTOM_API_KEY" ]; then
+            echo "::error::TOMTOM_API_KEY is not set, so no snapshot would render"
+            exit 1
+          fi
+          pnpm exec playwright test e2e/appSnapshots.spec.ts --update-snapshots=all
         env:
           TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}
 
