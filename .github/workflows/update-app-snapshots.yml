@@ -44,13 +44,24 @@ jobs:
 
       # The style, sprites and fonts load from TomTom, so the key is needed; the tiles stay empty.
       # Without it every scenario skips, and the upload would hand back the baselines committed already.
-      - name: Render the app snapshots
+      - name: Require the API key
         run: |
           if [ -z "$TOMTOM_API_KEY" ]; then
             echo "::error::TOMTOM_API_KEY is not set, so no snapshot would render"
             exit 1
           fi
-          pnpm exec playwright test e2e/appSnapshots.spec.ts --update-snapshots=all
+        env:
+          TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}
+
+      # As the quality checks compare, so this step's log names the snapshots a change moved
+      - name: Compare with the committed baselines
+        continue-on-error: true
+        run: pnpm exec playwright test e2e/appSnapshots.spec.ts
+        env:
+          TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}
+
+      - name: Render the app snapshots
+        run: pnpm exec playwright test e2e/appSnapshots.spec.ts --update-snapshots=all
         env:
           TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}
 
