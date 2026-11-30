@@ -80,6 +80,15 @@ jobs:
           path: test-results/
           retention-days: 7
 
+      # The HTML report holds the base-map screenshots, attached for a person to look at, pass or fail
+      - name: Upload the e2e report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: playwright-report/
+          retention-days: 7
+
       - name: Unit tests + integration tests
         run: pnpm test:all
         env:

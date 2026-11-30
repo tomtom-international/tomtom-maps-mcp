@@ -24,7 +24,8 @@
  * - TomTom answers every request, and none is blocked, by the app's CSP or otherwise.
  *
  * Tool calls replay the snapshots' recorded results; the map, its tiles included, is live.
- * A screenshot of each theme goes to the report, for a person to look at, never compared.
+ * A screenshot of each theme goes to the HTML report, which the quality checks upload as
+ * `e2e-report`, for a person to look at, never compared.
  */
 
 import type { Page, TestInfo } from "@playwright/test";
