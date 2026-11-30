@@ -27,6 +27,10 @@ interface PopupCheck {
   selector: string;
   /** CSS selector for the text element that must not be empty. */
   textSelector: string;
+  /** The sources whose symbol layers draw the pins to click. */
+  pinSources: RegExp;
+  /** The text the popup's text element shows, where it must be the pin's own. */
+  text?: string;
 }
 
 interface ToolDef {
@@ -39,7 +43,7 @@ interface ToolDef {
   appChecks?: string[];
   /** Whether traffic toggle should be present (default: true). */
   hasTraffic?: boolean;
-  /** Popup to verify after clicking the canvas center. */
+  /** Popup to verify after clicking one of its pins. */
   popupCheck?: PopupCheck;
   /** Input to run instead of the tool's example in `ui/src/index.tsx`, which `replaces` matches. */
   input?: { replaces: RegExp; with: Record<string, unknown> };
@@ -47,9 +51,18 @@ interface ToolDef {
   drawn?: string[];
 }
 
+// The SDK's places-<n> layers, not route markers, cluster badges or connection lines,
+// which live results can render on top
 const POI_POPUP: PopupCheck = {
   selector: ".poi-popup-container",
   textSelector: ".poi-name",
+  pinSources: /^places-\d+/,
+};
+
+const DYNAMIC_MAP_POPUP: PopupCheck = {
+  selector: ".dm-popup",
+  textSelector: ".dm-popup-title",
+  pinSources: /^custom-geojson-/,
 };
 
 const TOOLS: ToolDef[] = [
@@ -89,9 +102,22 @@ const TOOLS: ToolDef[] = [
   { name: "tomtom-get-traffic", description: "get-traffic: renders live traffic flow with auto-opened incident popup",
     contentCheck: "incidents", appChecks: ["#live-traffic-timer", ".live-dot", ".live-label"] },
   // Map & Viz
-  { name: "tomtom-dynamic-map", description: "dynamic-map: renders marker at Amsterdam, shows popup on click" },
+  { name: "tomtom-dynamic-map", description: "dynamic-map: renders marker at Amsterdam, shows popup on click",
+    popupCheck: DYNAMIC_MAP_POPUP, drawn: ["Point"] },
+  // The pin draws above the area around it, so a click on it opens the pin's popup, not the area's
+  { name: "tomtom-dynamic-map", description: "dynamic-map: a marker inside an area opens its own popup",
+    popupCheck: { ...DYNAMIC_MAP_POPUP, text: "Amsterdam" }, drawn: ["Point", "Polygon"],
+    input: {
+      replaces: /Amsterdam/,
+      with: {
+        // Off the area's centre, where the server leaves out a marker for the area's label
+        markers: [{ lat: 52.378, lon: 4.8897, label: "Amsterdam" }],
+        polygons: [{ type: "circle", center: { lat: 52.374, lon: 4.8897 }, radius: 2000, label: "Zone" }],
+        show_ui: true,
+      },
+    } },
   { name: "tomtom-data-viz", description: "data-viz: renders data visualization with title overlay",
-    appChecks: ["#viz-title-overlay"] },
+    appChecks: ["#viz-title-overlay"], drawn: ["Point"] },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -185,15 +211,13 @@ async function verifyMarkerPopup(app: FrameLocator, page: Page, popupCheck: Popu
   // Wait for map idle + markers rendered, then fire a synthetic click on the first marker.
   // This bypasses canvas clicking (which is unreliable for icon-anchored pins)
   // and instead uses MapLibre's internal event system directly.
-  const clicked = await appFrame.waitForFunction(() => {
+  const clicked = await appFrame.waitForFunction((pinSources) => {
     const ml = (window as any).__e2e_ml;
     if (!ml || ml.isMoving()) return false;
 
-    // Only the place pins open the POI popup: the SDK's places-<n> symbol layers, not route
-    // markers, cluster badges or connection lines, which live results can render on top
     const style = ml.getStyle();
     const placeLayerIds = style.layers
-      .filter((l: any) => l.type === "symbol" && /^places-\d+/.test(l.source ?? ""))
+      .filter((l: any) => l.type === "symbol" && pinSources.test(l.source ?? ""))
       .map((l: any) => l.id);
 
     if (!placeLayerIds.length) return false;
@@ -228,13 +252,14 @@ async function verifyMarkerPopup(app: FrameLocator, page: Page, popupCheck: Popu
     }
 
     return false;
-  }, undefined, { timeout: 30_000 });
+  }, popupCheck.pinSources, { timeout: 30_000 });
 
   expect(await clicked.jsonValue()).toBe(true);
 
   // Verify popup appeared with content
   await expect(app.locator(popupCheck.selector)).toBeVisible({ timeout: 5_000 });
   await expect(app.locator(popupCheck.textSelector)).not.toBeEmpty();
+  if (popupCheck.text) await expect(app.locator(popupCheck.textSelector)).toHaveText(popupCheck.text);
 
   // Close popup and verify it disappears
   await app.locator(".maplibregl-popup-close-button").click();
@@ -247,24 +272,6 @@ async function verifyTrafficPopup(app: FrameLocator) {
   await expect(popup).toBeVisible({ timeout: 15_000 });
   await expect(app.locator(".incident-popup-title")).not.toBeEmpty();
   await expect(app.locator(".incident-popup-row").first()).toBeVisible();
-}
-
-/** Dynamic map: click canvas center to hit Amsterdam marker, verify popup content. */
-async function verifyDynamicMapPopup(app: FrameLocator) {
-  const canvas = app.locator(".maplibregl-canvas");
-  const box = await canvas.boundingBox();
-  if (!box) return;
-
-  await canvas.click({ position: { x: box.width / 2, y: box.height / 2 } });
-
-  const popup = app.locator(".dm-popup");
-  // Soft check: canvas click coordinates are approximate for dynamic-map
-  try {
-    await expect(popup).toBeVisible({ timeout: 5_000 });
-    await expect(app.locator(".dm-popup-title")).toContainText("Amsterdam");
-  } catch {
-    // Marker may not be exactly at center — log but don't fail
-  }
 }
 
 /** Switch to JSON Result tab and validate response content. */
@@ -303,8 +310,6 @@ test.describe.serial("Tools — show_ui: true", () => {
       // Tool-specific popup assertions
       if (tool.name === "tomtom-get-traffic") {
         await verifyTrafficPopup(app);
-      } else if (tool.name === "tomtom-dynamic-map") {
-        await verifyDynamicMapPopup(app);
       }
 
       await verifyJsonResult(page, tool);

@@ -95,6 +95,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An error response over HTTP carries the request's `id` only when it is a string or an integer, and `null` otherwise. Until now any value was sent back, and an `id` of `0` came back as `null`.
 - When Entra cannot hand out its signing keys, a request fails with `503` instead of `401`, so clients are no longer sent to sign in again while Entra is down.
 - Reading an MCP app whose bundle is missing on the server fails with a JSON-RPC error, the app's URI in its `data`, instead of returning an error page that showed the server's file path.
+- In the `tomtom-data-viz` app, the number on a cluster of points is set in the map's own typeface. Until now the map asked for a font the style doesn't have and fell back to the browser's.
 - Tools take an object or array argument sent as a JSON string, or an array whose items are, as Claude sometimes sends them. A place nested deeper, such as in `where.locations`, is taken the same way. "Plan a route from Rotterdam to Amsterdam" used to fail a few times in Claude before it worked. A place in neither shape gets an error naming both.
 
 ## [1.6.14] - 2026-10-27

@@ -25,8 +25,6 @@ interface MapControlsOptions {
   externalTrafficModule?: TrafficFlowModule;
   /** Pass existing TrafficIncidentsModule to control instead of creating new one */
   externalIncidentsModule?: TrafficIncidentsModule;
-  /** Called after a theme change once the new style has loaded. Use this to re-add custom sources/layers. */
-  onThemeChange?: () => void;
 }
 
 const THEME_STYLES: Record<"light" | "dark", StandardStyleID> = {
@@ -47,7 +45,6 @@ export async function createMapControls(
     showThemeToggle = true,
     externalTrafficModule,
     externalIncidentsModule,
-    onThemeChange,
   }: MapControlsOptions = {}
 ): Promise<void> {
   // Expose MapLibre map instance for E2E test automation (markers are canvas-rendered, not DOM)
@@ -67,7 +64,6 @@ export async function createMapControls(
       theme = theme === "light" ? "dark" : "light";
       map.setStyle(THEME_STYLES[theme]);
       themeBtn.innerHTML = theme === "light" ? getSunIcon() : getMoonIcon();
-      if (onThemeChange) map.mapLibreMap.once("style.load", () => onThemeChange());
     });
     container.appendChild(themeBtn);
   }
