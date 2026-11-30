@@ -167,6 +167,22 @@ describe("upstreamCall", () => {
     expect(error.data).toEqual({ code: "LIVE_SERVICE_NOT_AVAILABLE", status: 503 });
   });
 
+  it("logs the API's own code for a refusal, and keeps it from the model", async () => {
+    const refused = new SDKServiceError(UPSTREAM_TEXT, "FuzzySearch", 403, {
+      apiErrorCode: "InvalidReferer",
+    });
+
+    const error = await failWith(refused).catch((caught) => caught);
+
+    expect(vi.mocked(logger.error).mock.calls[0][0]).toMatchObject({
+      code: "INSUFFICIENT_PERMISSIONS",
+      status: 403,
+      apiErrorCode: "InvalidReferer",
+    });
+    expect(error.data).toEqual({ code: "INSUFFICIENT_PERMISSIONS", status: 403 });
+    expect(JSON.stringify(toErrorPayload(error))).not.toContain("InvalidReferer");
+  });
+
   it("maps its own deadline firing to an interruption", async () => {
     const error = await failWith(new SDKAbortError("FuzzySearch")).catch((caught) => caught);
 
