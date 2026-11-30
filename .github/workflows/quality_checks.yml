@@ -65,9 +65,10 @@ jobs:
 
       # Each tool runs in the spec host and its app must draw, with real API calls,
       # also under the ChatGPT and Claude quirks the host profiles reproduce. Every app
-      # also matches its snapshots, which update-app-snapshots.yml regenerates.
-      - name: E2E — every tool renders its app in the spec host, the host profiles and the app snapshots
-        run: pnpm exec playwright test e2e/tools.spec.ts e2e/hostProfiles.spec.ts e2e/appSnapshots.spec.ts
+      # also matches its snapshots, which update-app-snapshots.yml regenerates, and loads
+      # TomTom's live base map with the key and user agent the server gave it.
+      - name: E2E — every tool renders its app in the spec host, the host profiles, the app snapshots and base maps
+        run: pnpm exec playwright test e2e/tools.spec.ts e2e/hostProfiles.spec.ts e2e/appSnapshots.spec.ts e2e/appBaseMap.spec.ts
         env:
           TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}
 

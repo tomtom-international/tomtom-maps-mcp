@@ -200,6 +200,10 @@ below restates those. Everything here is a judgement Biome and `tsc` cannot make
   `e2e/fixtures/app-results/` and serves TomTom's map tiles empty, so its baselines hold what the apps draw and
   no TomTom map data. The style, sprites and fonts still load with the key, so it skips without one, as the spec
   host suites do. A scenario's result is re-recorded with `RECORD_APP_RESULTS=1`.
+- **App base maps check what the app passes, not what the SDK draws.** `e2e/appBaseMap.spec.ts` replays the same
+  results on TomTom's live map and asserts the requests: the server's key and the app's user agent on each, the
+  style the theme asks for, the traffic tiles the toggles turn on, and TomTom answering all of them. Its map
+  screenshots go to the report and are never compared.
 - **Assert, don't log.** A test whose body prints a response instead of expecting something is not a test.
 
 ## 9. Dependencies

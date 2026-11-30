@@ -94,6 +94,7 @@ Push tier only; skip this step before a commit.
 |---|---|---|
 | `pnpm exec playwright test e2e/tools.spec.ts e2e/hostProfiles.spec.ts` (after `pnpm test:e2e:setup`) — need an API key | `src/apps/**`, `ui/**`, the HTTP transport | `quality_checks.yml` |
 | `pnpm exec playwright test e2e/appSnapshots.spec.ts` — needs an API key; Linux only, elsewhere `APP_SNAPSHOTS=1` compares against local baselines, which git ignores | `src/apps/**`, `ui/**` | `quality_checks.yml`; `update-app-snapshots.yml` renders new baselines |
+| `pnpm exec playwright test e2e/appBaseMap.spec.ts` — needs an API key | `src/apps/**`, `src/tools/shared/app-csp.ts`, the app config tools | `quality_checks.yml` |
 | `pnpm test:e2e:protocol` (after `pnpm build`) | `src/tools/**`, `src/apps/**`, `src/appListings.ts`, the HTTP transport | `quality_checks.yml` |
 | `pnpm test:soak` | `src/indexHttp.ts`, `src/createServer.ts`, anything a request allocates | `quality_checks.yml` |
 | `pnpm exec playwright test e2e/ui.spec.ts` — needs an API key | `ui/**` | **none** |

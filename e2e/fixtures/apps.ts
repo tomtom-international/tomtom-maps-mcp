@@ -131,3 +131,22 @@ export async function clickPin(page: Page, pinSources: RegExp, layerTypes = ["sy
 
   expect(await clicked.jsonValue()).toBe(true);
 }
+
+/**
+ * Wait until the map has loaded what it asked for and its camera stopped, then for the
+ * `idle` after one more frame: labels finish placing and fading only then.
+ */
+export async function settled(page: Page) {
+  const appFrame = await innerAppFrame(page);
+  await appFrame.waitForFunction(() => {
+    const mapLibre = (window as any).__e2e_ml;
+    return mapLibre?.loaded() && !mapLibre.isMoving();
+  }, undefined, { timeout: 30_000 });
+  await appFrame.evaluate(() => {
+    const mapLibre = (window as any).__e2e_ml;
+    return new Promise((resolve) => {
+      mapLibre.once("idle", resolve);
+      mapLibre.triggerRepaint();
+    });
+  });
+}
