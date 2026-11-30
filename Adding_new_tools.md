@@ -213,6 +213,7 @@ but no `show_ui`, because its result is a lookup table.
 | Tool-selection prompts | `examplePrompts` (step 5); `tool-registry.test.ts` fails without them |
 | Tool scenarios over stdio and HTTP | `tests/test-stdio-tools.js`, `tests/test-http-tools.js` |
 | Its name in the tool name ledger | `src/tools/toolNames.json`, in order; `retiredTools.test.ts` fails until it's there |
+| How its app looks, for a tool with an app | a `SCENARIOS` entry in `e2e/appSnapshots.spec.ts`, its result recorded with `RECORD_APP_RESULTS=1`, and its Linux baselines from `update-app-snapshots.yml` |
 
 In `toolInputsReachApi.test.ts`, an input that needs other inputs or a different
 value gets a `COMPANIONS` entry. An input that only works with a partner goes in
@@ -285,10 +286,13 @@ A change to the result alone, with no input a caller still sends, has no call to
 pnpm type-check && pnpm lint && pnpm format:changed && pnpm test
 pnpm build && pnpm test:tools:stdio && pnpm test:tools:http
 pnpm test:soak && pnpm test:e2e:protocol
-pnpm ui:build && pnpm exec playwright test e2e/tools.spec.ts e2e/hostProfiles.spec.ts
+pnpm ui:build && pnpm exec playwright test e2e/tools.spec.ts e2e/hostProfiles.spec.ts e2e/appSnapshots.spec.ts
 ```
 
-The unit, tool and spec host tests need `TOMTOM_API_KEY` in `.env`; the soak and the protocol probe need none. CI runs all of them. The `Agent review` check fails the PR
+The unit, tool and spec host tests need `TOMTOM_API_KEY` in `.env`; the soak and the protocol probe need none. CI runs all of them.
+The app snapshots compare against Linux baselines and skip on another platform. A change to how an app
+looks fails them: label the PR `update-app-snapshots`, and commit the `app-snapshots` artifact that
+`update-app-snapshots.yml` uploads under `e2e/appSnapshots.spec.ts-snapshots/`. The `Agent review` check fails the PR
 until the `tomtom-mcp-review` skill has posted a review.
 
 ## Checklist

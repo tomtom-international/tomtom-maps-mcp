@@ -1,0 +1,53 @@
+name: Update app snapshots
+
+# Renders the MCP apps' snapshot baselines on Linux, where the quality checks compare them, and
+# uploads them as the app-snapshots artifact to commit under e2e/appSnapshots.spec.ts-snapshots/.
+# Run it from the Actions tab, or label a pull request update-app-snapshots: a pull request to
+# a branch other than main runs no quality checks, so the label is its only way to a baseline.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+jobs:
+  update:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'update-app-snapshots'
+    # The quality checks' runner, so the baselines match what they render
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Build the spec host
+        run: pnpm ui:build
+
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+
+      # The style, sprites and fonts load from TomTom, so the key is needed; the tiles stay empty
+      - name: Render the app snapshots
+        run: pnpm exec playwright test e2e/appSnapshots.spec.ts --update-snapshots=all
+        env:
+          TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}
+
+      - name: Upload the baselines
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-snapshots
+          path: e2e/appSnapshots.spec.ts-snapshots/*-linux.png
+          retention-days: 7

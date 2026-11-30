@@ -196,6 +196,9 @@ below restates those. Everything here is a judgement Biome and `tsc` cannot make
   and spend quota. Everywhere else, stub `fetch` with `recordFetch` or `cannedApiResponse`. The one exception is
   the spec host suites (`e2e/tools.spec.ts`, `e2e/hostProfiles.spec.ts`): an app can only be shown to draw with
   real data. They cost about 25 calls per CI run, retry once, and skip without a key.
+- **App snapshots replay, never call.** `e2e/appSnapshots.spec.ts` answers each tool call with a result in
+  `e2e/fixtures/app-results/` and serves TomTom's map tiles empty, so its baselines hold what the apps draw and
+  no TomTom map data. A scenario's result is re-recorded with `RECORD_APP_RESULTS=1`.
 - **Assert, don't log.** A test whose body prints a response instead of expecting something is not a test.
 
 ## 9. Dependencies

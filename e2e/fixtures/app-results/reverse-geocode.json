@@ -1,0 +1,13 @@
+{
+  "_meta": {
+    "show_ui": true,
+    "com.tomtom/app-data": "H4sIAAAAAAAAE22SwW7CMBBEfyXyOaCGAKG5IVAFLU0jIfVScTB4CZYSb2Rv2lLEv3edQimot2jmeT3eyUHQvgaRigeQ1FgQoSgAKyC7F+nhbOaoDbG1QbRKG0ngRPrW745G90k46HXjpL86hkIrZh8XBp8/cjMv8oEafkk77TTbMR+uLdZgSfuz15ODsVIWnGNInr6Y2FqALdrqbKZiqU0BZRANkzCI7qJe8PoUjCtHYJWs2niNaYOLDGgHtpRGuYu+bNZKv2un0XgELe2CGZae+heaoIK5Q88uOtmMmaoxeqNrWWryt/y924Audmu0O0S/hSVJ5RRw2gnw2MYjNTqSpZ/KgM/PGnwSGAUqv/X4bWw74iVQJiv4ff5Fbao1WI8Pk0v+04hscS3Nly9xK08FF+Uj7dvV+x4PPpmmdi0/pQ7iuH/qNRr0ktVxFQq0uuDqy/yGHcXRGb3jv+D4DQKp6bJSAgAA",
+    "tool": "tomtom-reverse-geocode"
+  },
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[4.8897,52.374]},\"properties\":{\"type\":\"Point Address\",\"address\":{\"freeformAddress\":\"Singel 167, 1012 VK Amsterdam\",\"countrySubdivision\":\"North Holland\",\"municipality\":\"Amsterdam\",\"neighborhood\":\"Stadsdeel Centrum\",\"countryCode\":\"NL\"},\"originalPosition\":[4.889831,52.374104]},\"show_ui\":true,\"tool\":\"tomtom-reverse-geocode\"}"
+    }
+  ]
+}

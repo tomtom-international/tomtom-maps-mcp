@@ -1,0 +1,13 @@
+{
+  "_meta": {
+    "show_ui": true,
+    "com.tomtom/app-data": "H4sIAAAAAAAAE52Ty26DMBBFfyXy2ooSEgJmm6rLtusiq+IxTVw5GJlBqoX49xqSUtO8FLwbzsDcw8gN2YH6qlRBooagKYFE5BkSrDVslZSQobCMks/js4pE8f8+S0utStAoOt6QXFSoRYa25b0WueU5FJVAQ6Klt2hpN/IAqI0z801Js+snZUrpXBQJ9sPieD0PN9T35iuf064Iz4tg4ZwT2dwhPue8bekjMlsoUNcH12e1nuIzUmCj499Dl4yu/4VwquurqtAV9ZYTRJkjw7zz4kJidhtMMHnpYrkq4fSVBTf2ch0xdxejIuh1uM0jEwN6dLuyvbJKEnDfJ5JKf5wcbejBpnszBTlCv+4tpwQFyu5rT8f+WWpmA6ckTdW3nfl3KeiwG8bbH2d+0RccBAAA",
+    "tool": "tomtom-data-viz"
+  },
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"summary\":{\"count\":4,\"geometryTypes\":[\"Polygon\"],\"bbox\":[4.86,52.35,4.92,52.39],\"properties\":{\"density\":{\"type\":\"number\",\"present\":4,\"distinct\":4,\"values\":[120,210,340,80]},\"district\":{\"type\":\"string\",\"present\":4,\"distinct\":4,\"values\":[\"Centrum\",\"Noord\",\"Oost\",\"Zuid\"]}},\"sampledFrom\":4,\"sample\":[{\"district\":\"Zuid\",\"density\":120},{\"district\":\"Centrum\",\"density\":340}]},\"layers_applied\":[\"choropleth\"],\"title\":\"Density by district\",\"show_ui\":true,\"tool\":\"tomtom-data-viz\"}"
+    }
+  ]
+}

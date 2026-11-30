@@ -1,0 +1,13 @@
+{
+  "_meta": {
+    "show_ui": true,
+    "com.tomtom/app-data": "H4sIAAAAAAAAE52ZTWtbRxSG/4rR2oQ532e8bem60GUJRYnVxKltubJMG4L/e9/xvSpqUBlmyEboyvLjmTnvx+Tb5tNu/+V5/7i5+bY5fn3abW42P+22x5fD7of9/f3u4/EOz643vy/vPW9ufv3+c3j6dNg/7Q7Hu/b82+Zx+9Ae/7y/ezxeER7/tbv79Pm4uaHrzfb2Ft+Cj21+3D4ctn/g+et1Y3jYHQ9fzyDefho/+3G/P9zePW6Pb79b32U1vjZ+JyHvX1+vx2D4DIYvwPA4TKZElOpWatgKZprCeOAzjHLGKBcYZZhRoxQyk0p+QlRxkXQH5wSiniHqBUQdRmQmN6cqJKrrKmYNrRGaWscR7QzRLiDaMCKxKTtXT5KFkMJLVQ7LiHFCPyP0C4Q+vs9Fi7NQkZXQq0W6Kg4pTRDGGWFcIIxhwiqJXeWahA1fEcMUW03G7OOI2VGXHESshbOChqyNzEloSjLAiVgmVrF2NKcOIxbMsmLFPDLXYQnFLmspEmbjiFQ6moMPDE804DAzGYmFXCCxrEWKZYHqTEBSR3Vo2ErSKALLSFTZc6XEsGhyleo+oTvEHeGhYY9J7G2JjGIQ69Nga2ByxCnqhH6TdLSHxk2GXaDUxqJRF0YgFhJzx+GcYNSO+tCoy9Si6hDI8KbZZdluxztWFcIEQ5ygtI4A0ajRVCqGucF6wq3JVwUSriDOBj8B6R0JolGvqcUKwa5hf+qr2SSptCOpOKozgxM9DRq3m7bZTGpSXHKBBKYhlyGsyYxQZk+DRg2n6aMo5rlZt63BIkCNf8mFp+S89jRo1HMQcJDDkgEKL1yWEouo0ZQySHIiipeOBvG45xByd2DMoTocb5BWYToVgVxYaWIpmToqxKOmg5kJ9ookjhy5QDprQsnTIJ8TiNyRIB51nErJUaA/RSE8emo1oTiUYlSmMgZLR4R41HOwkuxRMUFqeL3MN6JRMQBaOE1AakeEeLjaYGog5GiCTXtWEUoMjiFnIJrPTI51RIiHy00U5IiqRooUfuqI6BNIwclWZyC9o0E83G8Q0xJHkOEyyqeMoS35OhpPncgYHD0NmvAc7CsCBXORVSjNClxHPNubM5TZ06DhlkNGKSjcJpgWW5WyUFI7mSCfgKw9FRruOTh4UqQlNixdnO4tKNAs0B4nJEhKR4Jk1HIqtQWEwyBA6mm6myF6Mx6dGRyhjgTJRM0xnMh2uQKTWSIGVhZyhNRRfeZ2RbgjQTLcclAfkCQjIENYz+VMZsGyulO2IjFBKR0NkuGag3SLimNOrHHSIIq22dUtaGK6RTsaJOOWU1EWAJjmuUIiritni0d4awLSOhIkwzWH4SwIPlVhhyGrULoDVIINUz9B6R0NkuGeI9hrxdohnmPG1wsCBIwWhtrF2gRk9ERo1HMqBcEUkdWQhoLX+a4tCtWCeD6zktkToeGeg93GgKDCSon17g9obdoBrjajlLUnQsM1x1rkbZdUNX29xkiGVCINg5MnxltLR4N0uOZYy7tohxatNiyT07pu6z0tuk9AUkeDdNxzqnk17LC1PX6DbJdDhSpjfW3Cc5Q7GqTDPYff9Aa5l5lXYzRGtoTKK17NQEpHgnS45cAOQRlNzcs6ODAcp6afRjODo9qRIB2+WmMMNcwaiaJdUi3TnaIcwBSbuR9Q60iQjrecamiwxCHY+CViKJZUgjIMUWiiMKp3NEiHa46+3QOkYVJq0nprZYxCi0XGMk94jkZPhIZ7TpvlWjE/6hiV1b7RKwpSRvjMha9mT4TGPQcBNwT9EE0nlnSuEHeFDMHBvUXK9/jK++3X3eH5/H+2PwP4YfuE71xf/XYCOxGe/XUf71+ej+0LXt9fb453x/t/mZ6vtof9y+PtFf6Cq1/+fNm+rcGHD/u//3er/8N3fXH8vz+z/wB2NeYJwx8AAA==",
+    "tool": "tomtom-data-viz"
+  },
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"summary\":{\"count\":48,\"geometryTypes\":[\"Point\"],\"bbox\":[4.848545285192981,52.34030430173763,4.941165077856021,52.40213718754491],\"properties\":{\"address\":{\"type\":\"string\",\"present\":48,\"distinct\":48},\"name\":{\"type\":\"string\",\"present\":48,\"distinct\":48},\"weight\":{\"type\":\"number\",\"present\":48,\"distinct\":7,\"values\":[1,2,3,4,5,6,7]}},\"sampledFrom\":48,\"sample\":[{\"name\":\"Point 1\",\"weight\":1,\"address\":\"Damrak 1\"},{\"name\":\"Point 2\",\"weight\":2,\"address\":\"Damrak 2\"}]},\"layers_applied\":[\"heatmap\",\"clusters\"],\"title\":\"Points around Dam Square\",\"show_ui\":true,\"tool\":\"tomtom-data-viz\"}"
+    }
+  ]
+}
