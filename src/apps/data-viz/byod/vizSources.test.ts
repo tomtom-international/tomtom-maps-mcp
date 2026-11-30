@@ -42,7 +42,7 @@ describe("vizSources", () => {
     expect(sources[0].data.features.map((feature) => feature.properties?.name)).toEqual(["A", "C"]);
   });
 
-  it("ramps a marker's colour and size over its property's range", () => {
+  it("ramps a marker's color and size over its property's range", () => {
     const [{ spec }] = sourcesFor({
       type: "markers",
       color_property: "riders",
@@ -58,7 +58,7 @@ describe("vizSources", () => {
     });
   });
 
-  it("keeps the plain colour and width where the property holds one value", () => {
+  it("keeps the plain color and width where the property holds one value", () => {
     const [{ spec }] = vizSources({
       geojson: { type: "FeatureCollection", features: [point(4.8, { riders: 5 })] },
       layers: [{ type: "line", color_property: "riders", line_width: 3 }],

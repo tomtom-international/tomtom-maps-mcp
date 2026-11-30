@@ -244,7 +244,7 @@ async function initializeMap(mapState: MapState): Promise<void> {
   }
 }
 
-/** The images the marker layers name: the blue pin, and a pin per icon and colour. */
+/** The images the marker layers name: the blue pin, and a pin per icon and color. */
 function markerImages(mapState: MapState): Record<string, CustomGeoJSONImageSpec> {
   const images: Record<string, CustomGeoJSONImageSpec> = {
     "pin-marker": { image: generatePinImage(), options: { pixelRatio: 2 } },
