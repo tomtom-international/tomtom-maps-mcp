@@ -48,6 +48,9 @@ coverage/
 # Playwright
 playwright-report/
 test-results/
+# App snapshot baselines are Linux's; APP_SNAPSHOTS=1 renders local ones for another platform
+e2e/*-snapshots/*-darwin.png
+e2e/*-snapshots/*-win32.png
 blob-report/
 
 # Temporary directories

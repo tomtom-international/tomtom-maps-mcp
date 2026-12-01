@@ -15,6 +15,7 @@
  */
 
 import { expect, type FrameLocator, type Page, test } from "@playwright/test";
+import { runToolWithUI } from "./fixtures/apps";
 
 const AMSTERDAM = [4.9, 52.37];
 const LISBON = [-9.14, 38.72];
@@ -27,19 +28,6 @@ async function openHost(page: Page, profile: string): Promise<void> {
   await page.goto(`/?host=${profile}`);
   await expect(page.getByTestId("server-badge")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("tool-count")).toContainText("tools", { timeout: 30_000 });
-}
-
-async function runTool(
-  page: Page,
-  tool: string,
-  input?: Record<string, unknown>
-): Promise<FrameLocator> {
-  await page.getByTestId(`tool-item-${tool}`).click();
-  await expect(page.getByTestId("selected-tool-name")).toHaveText(tool.replace("tomtom-", ""));
-  if (input) await page.getByTestId("request-body-textarea").fill(JSON.stringify(input));
-  await page.getByTestId("run-button").click();
-  await expect(page.getByTestId("tab-map")).toBeVisible({ timeout: 60_000 });
-  return page.frameLocator('[data-testid="app-iframe"]').frameLocator("iframe");
 }
 
 /** The first status the app reports, drawn or failed, as the host page logs it. */
@@ -68,7 +56,7 @@ test.describe("ChatGPT: workers only from blob: URLs", () => {
     test(`${tool} draws its map`, async ({ page }) => {
       const sandbox = page.waitForResponse((response) => response.url().includes("sandbox.html"));
       await openHost(page, "chatgpt");
-      const app = await runTool(page, tool);
+      const app = await runToolWithUI(page, tool);
 
       expect((await sandbox).headers()["content-security-policy"]).toContain("worker-src blob:;");
       await expectMapDrawn(app);
@@ -79,7 +67,7 @@ test.describe("ChatGPT: workers only from blob: URLs", () => {
 test.describe("A host that drops the result _meta (Cursor; ChatGPT from February to May 2026)", () => {
   test("tomtom-locate-place shows its error state, never a blank frame", async ({ page }) => {
     await openHost(page, "drops-result-meta");
-    const app = await runTool(page, "tomtom-locate-place");
+    const app = await runToolWithUI(page, "tomtom-locate-place");
 
     await expect(app.locator("#ui-error-indicator")).toBeVisible({ timeout: 30_000 });
     await expect(app.locator("#sdk-map")).toBeHidden();
@@ -90,9 +78,9 @@ test.describe("A host that drops the result _meta (Cursor; ChatGPT from February
   }) => {
     await openHost(page, "drops-result-meta");
     const status = appStatus(page);
-    const app = await runTool(page, "tomtom-get-traffic", {
-      where: { mode: "within", queries: ["Amsterdam"] },
-      show_ui: true,
+    const app = await runToolWithUI(page, "tomtom-get-traffic", {
+      replaces: /queries/,
+      with: { where: { mode: "within", queries: ["Amsterdam"] }, show_ui: true },
     });
 
     expect(await status).toMatchObject({ status: "drawn", source: "response" });
@@ -104,9 +92,9 @@ test.describe("A host that drops the result _meta (Cursor; ChatGPT from February
   }) => {
     await openHost(page, "drops-result-meta");
     const status = appStatus(page);
-    const app = await runTool(page, "tomtom-get-traffic", {
-      where: { mode: "nearby", query: "Schiphol Airport" },
-      show_ui: true,
+    const app = await runToolWithUI(page, "tomtom-get-traffic", {
+      replaces: /queries/,
+      with: { where: { mode: "nearby", query: "Schiphol Airport" }, show_ui: true },
     });
 
     expect(await status).toMatchObject({ status: "drawn", source: "response" });
@@ -115,7 +103,7 @@ test.describe("A host that drops the result _meta (Cursor; ChatGPT from February
 
   test("tomtom-data-viz still draws, fetching its data again", async ({ page }) => {
     await openHost(page, "drops-result-meta");
-    const app = await runTool(page, "tomtom-data-viz");
+    const app = await runToolWithUI(page, "tomtom-data-viz");
 
     await expectMapDrawn(app);
   });
@@ -124,9 +112,9 @@ test.describe("A host that drops the result _meta (Cursor; ChatGPT from February
 test.describe("Claude: no result over 150,000 characters reaches the app", () => {
   test("a 2,300 km route still reaches its app and draws", async ({ page }) => {
     await openHost(page, "claude");
-    const app = await runTool(page, "tomtom-plan-route", {
-      locations: [{ position: AMSTERDAM }, { position: LISBON }],
-      show_ui: true,
+    const app = await runToolWithUI(page, "tomtom-plan-route", {
+      replaces: /13\.405/,
+      with: { locations: [{ position: AMSTERDAM }, { position: LISBON }], show_ui: true },
     });
 
     await expectMapDrawn(app);

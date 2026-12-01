@@ -14,8 +14,16 @@
  * limitations under the License.
  */
 
+import type { FrameLocator, Page } from "@playwright/test";
+import {
+  clickPin,
+  getAppFrame,
+  innerAppFrame,
+  runToolWithUI,
+  switchTheme,
+  type ToolInput,
+} from "./fixtures/apps";
 import { test, expect } from "./fixtures/servers";
-import type { Frame, FrameLocator, Page } from "@playwright/test";
 
 /**
  * Per-tool tests: verify map renders, controls work, tooltips/popups appear,
@@ -46,7 +54,7 @@ interface ToolDef {
   /** Popup to verify after clicking one of its pins. */
   popupCheck?: PopupCheck;
   /** Input to run instead of the tool's example in `ui/src/index.tsx`, which `replaces` matches. */
-  input?: { replaces: RegExp; with: Record<string, unknown> };
+  input?: ToolInput;
   /** Geometry types the app must draw besides its pins: a route line, a search outline. */
   drawn?: string[];
 }
@@ -122,35 +130,6 @@ const TOOLS: ToolDef[] = [
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
-/** Navigate into the double iframe: host → sandbox → inner app. */
-function getAppFrame(page: Page): FrameLocator {
-  return page.frameLocator('[data-testid="app-iframe"]').frameLocator("iframe");
-}
-
-/** Run a tool with its example input, or `input`, and return the app frame locator. */
-async function runToolWithUI(
-  page: Page,
-  toolName: string,
-  input?: ToolDef["input"],
-): Promise<FrameLocator> {
-  await page.getByTestId(`tool-item-${toolName}`).click();
-  await expect(page.getByTestId("selected-tool-name")).toHaveText(
-    toolName.replace("tomtom-", ""),
-  );
-  if (input) {
-    const textarea = page.getByTestId("request-body-textarea");
-    // Filled before the clicked tool's example lands, it would be overwritten.
-    await expect(textarea).toHaveValue(input.replaces);
-    await textarea.fill(JSON.stringify(input.with, null, 2));
-  }
-  await page.getByTestId("run-button").click();
-
-  await expect(page.getByTestId("tab-map")).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId("app-iframe")).toBeVisible();
-
-  return getAppFrame(page);
-}
-
 /** Verify common map elements: canvas, controls, theme toggle interactivity. */
 async function verifyMapRendered(app: FrameLocator, tool: ToolDef) {
   await expect(app.locator("#sdk-map")).toHaveClass(/visible/, { timeout: 30_000 });
@@ -175,29 +154,6 @@ async function verifyMapRendered(app: FrameLocator, tool: ToolDef) {
   }
 }
 
-/** The inner app frame, which the sandbox creates with doc.write, so its URL is about:blank. */
-async function innerAppFrame(page: Page): Promise<Frame> {
-  for (let i = 0; i < 60; i++) {
-    const appFrame = page.frames().find(
-      (f) => f !== page.mainFrame() && (f.url() === "about:blank" || f.url() === "about:srcdoc"),
-    );
-    if (appFrame) return appFrame;
-    await page.waitForTimeout(500);
-  }
-  throw new Error("Could not find the inner app frame");
-}
-
-/** Toggle the map's theme, and wait until the map has the other style and the camera settled. */
-async function switchTheme(app: FrameLocator, page: Page) {
-  const appFrame = await innerAppFrame(page);
-  const spriteBefore = await appFrame.evaluate(() => (window as any).__e2e_ml.getStyle().sprite);
-  await app.locator(".map-control-btn.theme-btn").click();
-  await appFrame.waitForFunction((before) => {
-    const ml = (window as any).__e2e_ml;
-    return !ml.isMoving() && JSON.stringify(ml.getStyle().sprite) !== JSON.stringify(before);
-  }, spriteBefore, { timeout: 30_000 });
-}
-
 /** Wait until the app's own GeoJSON layers render each geometry type, a Multi- variant included. */
 async function verifyDrawn(page: Page, types: string[]) {
   const appFrame = await innerAppFrame(page);
@@ -215,57 +171,9 @@ async function verifyDrawn(page: Page, types: string[]) {
   }, types, { timeout: 30_000 });
 }
 
-/** Fire a synthetic MapLibre click on a marker feature, verify popup appears. */
+/** Click a pin, verify its popup appears, then close it. */
 async function verifyMarkerPopup(app: FrameLocator, page: Page, popupCheck: PopupCheck) {
-  const appFrame = await innerAppFrame(page);
-
-  // Wait for map idle + markers rendered, then fire a synthetic click on the first marker.
-  // This bypasses canvas clicking (which is unreliable for icon-anchored pins)
-  // and instead uses MapLibre's internal event system directly.
-  const clicked = await appFrame.waitForFunction((pinSources) => {
-    const ml = (window as any).__e2e_ml;
-    if (!ml || ml.isMoving()) return false;
-
-    const style = ml.getStyle();
-    const placeLayerIds = style.layers
-      .filter((l: any) => l.type === "symbol" && pinSources.test(l.source ?? ""))
-      .map((l: any) => l.id);
-
-    if (!placeLayerIds.length) return false;
-
-    const isPin = (f: any) => f.geometry?.type === "Point" && !f.properties?.cluster;
-    const pins = ml.queryRenderedFeatures(undefined, { layers: placeLayerIds }).filter(isPin);
-    const canvas = ml.getCanvas();
-
-    // A pin's icon sits above its coordinate, so the coordinate itself is the edge of its hit
-    // box: click a few pixels up into the icon, at the first spot MapLibre reports a pin under
-    for (const pin of pins) {
-      const anchor = ml.project(pin.geometry.coordinates);
-      for (const rise of [8, 16, 0]) {
-        const point = { x: anchor.x, y: anchor.y - rise };
-        const onCanvas =
-          point.x > 0 && point.y > 0 && point.x < canvas.clientWidth && point.y < canvas.clientHeight;
-        if (!onCanvas) continue;
-        if (!ml.queryRenderedFeatures([point.x, point.y], { layers: placeLayerIds }).some(isPin)) {
-          continue;
-        }
-
-        // Fire synthetic click — MapLibre dispatches to layer-specific handlers
-        ml.fire("click", {
-          point,
-          lngLat: ml.unproject([point.x, point.y]),
-          originalEvent: new MouseEvent("click", { bubbles: true }),
-          preventDefault() {},
-          defaultPrevented: false,
-        });
-        return true;
-      }
-    }
-
-    return false;
-  }, popupCheck.pinSources, { timeout: 30_000 });
-
-  expect(await clicked.jsonValue()).toBe(true);
+  await clickPin(page, popupCheck.pinSources);
 
   // Verify popup appeared with content
   await expect(app.locator(popupCheck.selector)).toBeVisible({ timeout: 5_000 });

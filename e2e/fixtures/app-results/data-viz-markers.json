@@ -1,0 +1,13 @@
+{
+  "_meta": {
+    "show_ui": true,
+    "com.tomtom/app-data": "H4sIAAAAAAAAE8VW7W7TMBR9Fcv7A1I05fuj/0oHEkhjiMImMVWTm7qdV8eOHIdRqko8BE/Ik3CdsDWuxEa6VVT509zc63Ouz/H1Gi+ovKmkwIM11quS4gF+Q4muFR1JzmmuGcQcPG/fVXhwufsdREslS6o0M/E1FqRowqTSgs7QsKg0VTNSoKGigpjP5S1VV8tbPAhc18G5FAIWkgqyUwebUgT+bUtASqVhLYjj4VfCOJlyijeOwV5QrVYd8B8kExqbolLNmCC6wRweZ6EXOZF/HHhBMtlsnH9lMb6mnKOPNL8makHRiAqt6sIiEe1wCC0OdoHnoJJmQdxQSVy/D5Uh7OdCoi81m5HKYuDtUogtCm1iF/pbgT5XvXEnUdLgDtJeW/D6/JX8hk7ritZFySkTFnbft6H7FvQm91manqRZAz5Ksj7g713gueiCVvph+XvuofSfBpHX4g/iJ+h/zKUxM7tZ2gJKoocEdAAPBFHa0AEz7OGBxsaEcDQGIO0J93c/B4+Y4SzP65LBNvW1cdbaIcm8/nY4l2JGeUnU8r+4IU5aN8RuLytbM4E/4gX/YLPAj1vxhOE+B+j7k/EpugApzx8+RKNHdPPU8z90vV7wd6x8JndOo33n2F7DIAuydh7H3h7qfwfFCLFt63k7+jmQ9FMvbG0bmUEwgWxOVlRZV6MCfGlemXQu1dUfKlB/C/guVuUEQAwu8ZHv51FkmB/ReQg/PAG87DvtpncYmoWnlHejTZNMU8q6vJozymcG1vZ1Z+lOmfs23bdnsoGlNdO8bTkamU1nYnF3Xlbo14+fnZvdi0+ygAedEE1eQpnpFJptjR24djnbW1gr3d9kUt+nfQoAAA==",
+    "tool": "tomtom-data-viz"
+  },
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"summary\":{\"count\":12,\"geometryTypes\":[\"Point\"],\"bbox\":[4.8351,52.3137,4.9415,52.4012],\"properties\":{\"connectors\":{\"type\":\"number\",\"present\":12,\"distinct\":9,\"values\":[1,10,12,2,3,4,5,6,8]},\"name\":{\"type\":\"string\",\"present\":12,\"distinct\":12,\"values\":[\"Allego Centraal Station\",\"Allego NDSM Wharf\",\"Allego Zuidas\",\"EVBox Jordaan\",\"EVBox Museumplein\",\"EVBox Vondelpark\",\"Fastned A10 West\",\"Fastned Amstel\",\"Fastned Amsterdam Arena\",\"Shell Recharge Centrum\",\"Shell Recharge Oost\",\"Shell Recharge Sloterdijk\"]},\"operator\":{\"type\":\"string\",\"present\":12,\"distinct\":4,\"values\":[\"Allego\",\"EVBox\",\"Fastned\",\"Shell Recharge\"]},\"power_kw\":{\"type\":\"number\",\"present\":12,\"distinct\":6,\"values\":[11,150,175,22,300,50]},\"status\":{\"type\":\"string\",\"present\":12,\"distinct\":3,\"values\":[\"Available\",\"In Use\",\"Occupied\"]}},\"sampledFrom\":12,\"sample\":[{\"name\":\"Fastned Amsterdam Arena\",\"power_kw\":300,\"connectors\":8,\"operator\":\"Fastned\",\"status\":\"Available\"},{\"name\":\"Shell Recharge Centrum\",\"power_kw\":50,\"connectors\":4,\"operator\":\"Shell Recharge\",\"status\":\"Available\"}]},\"layers_applied\":[\"markers\"],\"title\":\"EV Charging Stations — Amsterdam (TomTom Data)\",\"show_ui\":true,\"tool\":\"tomtom-data-viz\"}"
+    }
+  ]
+}
