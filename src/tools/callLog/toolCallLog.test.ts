@@ -192,7 +192,7 @@ describe("the Tool called line", () => {
   });
 
   it("keeps the cause of a failure the tool did not expect", async () => {
-    const lines = await call("tomtom-reverse-geocode", { position: [4.9, 52.37] });
+    const lines = await call("tomtom-locate-place", { position: [4.9, 52.37] });
 
     expect(lines).toEqual([
       expect.objectContaining({
@@ -248,14 +248,14 @@ describe("the Tool called line", () => {
   });
 
   it("records a call on a previous contract and the old inputs it sent, to tell when its entry can go", async () => {
-    const lines = await call("tomtom-reverse-geocode", { position: [4.9, 52.37], limit: 5 });
+    const lines = await call("tomtom-dynamic-map", { routeInfoDetail: "basic" });
 
     expect(lines).toEqual([
       expect.objectContaining({
         level: "info",
-        tool: "tomtom-reverse-geocode",
+        tool: "tomtom-dynamic-map",
         outcome: "previous_contract",
-        inputs: ["limit"],
+        inputs: ["routeInfoDetail"],
       }),
     ]);
   });

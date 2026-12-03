@@ -56,8 +56,12 @@ const TOOLS: ToolDef[] = [
   // Search
   { name: "tomtom-locate-place", description: "locate-place: renders map with pins, shows POI popup on marker click",
     contentCheck: "address", popupCheck: POI_POPUP },
-  { name: "tomtom-reverse-geocode", description: "reverse-geocode: renders location pin, shows POI popup on click",
-    contentCheck: "address", popupCheck: POI_POPUP },
+  { name: "tomtom-locate-place", description: "locate-place position: renders location pin, shows POI popup on click",
+    contentCheck: "address", popupCheck: POI_POPUP,
+    input: {
+      replaces: /Amsterdam Central Station/,
+      with: { position: [4.8897, 52.374], language: "en-US", show_ui: true, response_detail: "compact" },
+    } },
   { name: "tomtom-discover-places", description: "discover-places: renders search results, shows POI popup on marker click",
     contentCheck: "places", popupCheck: POI_POPUP },
   { name: "tomtom-discover-places", description: "discover-places within: renders results inside a named area, outlined",

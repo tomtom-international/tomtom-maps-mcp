@@ -30,11 +30,7 @@
     },
     {
       "name": "tomtom-locate-place",
-      "description": "Resolve one named place, address or landmark to coordinates, optionally with its boundary polygon"
-    },
-    {
-      "name": "tomtom-reverse-geocode",
-      "description": "Convert coordinates to addresses"
+      "description": "Resolve one named place, address or landmark to coordinates, optionally with its boundary polygon, or name the address, city or country at a coordinate"
     },
     {
       "name": "tomtom-poi-categories",

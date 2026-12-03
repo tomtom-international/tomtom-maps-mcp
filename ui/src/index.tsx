@@ -40,12 +40,6 @@ const EXAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
     show_ui: true,
     response_detail: "compact",
   },
-  "tomtom-reverse-geocode": {
-    position: [4.8897, 52.374],
-    language: "en-US",
-    show_ui: true,
-    response_detail: "compact",
-  },
   "tomtom-plan-route": {
     locations: [{ position: [4.8897, 52.374] }, { position: [13.405, 52.52] }],
     travelMode: "car",

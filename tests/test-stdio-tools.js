@@ -237,20 +237,13 @@ const TEST_SCENARIOS = {
       expected: { hasResults: true, located: 'Utrecht', boundary: true }
     },
     {
+      name: 'Locate a position',
+      params: { position: [4.8897, 52.374], language: 'en-US' },
+      expected: { hasResults: true, located: 'Amsterdam' }
+    },
+    {
       name: 'negative: Missing query',
       params: {},
-      expected: { shouldFail: true }
-    },
-  ],
-  "tomtom-reverse-geocode": [
-    {
-      name: 'Reverse geocode',
-      params: { position: [4.8897, 52.374], language: 'en-US' },
-      expected: { hasResults: true }
-    },
-    {
-      name: 'negative: Missing position',
-      params: { language: 'en-US' },
       expected: { shouldFail: true }
     },
   ],
@@ -503,25 +496,6 @@ const validators = {
     }
   },
 
-  "tomtom-reverse-geocode": (result, expected) => {
-    try {
-      const parsed = parseToolResponse(result, expected);
-      if (parsed.done) return parsed.done;
-      const { data } = parsed;
-
-      // The API returns GeoJSON Feature
-      if (data.type === 'Feature' && data.properties) {
-        const addr = data.properties.address;
-        if (!addr) return { valid: false, message: 'Missing properties.address in GeoJSON Feature' };
-        return { valid: true, message: `Valid reverse geocoding GeoJSON Feature` };
-      }
-
-      return { valid: false, message: 'Missing GeoJSON Feature in reverse geocoding response' };
-
-    } catch (error) {
-      return { valid: false, message: `Unexpected error: ${error.message}` };
-    }
-  },
   
   "tomtom-discover-places": (result, expected) => {
     try {

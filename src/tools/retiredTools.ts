@@ -208,6 +208,17 @@ export const RETIRED_TOOLS: ReadonlyMap<string, RetiredTool> = new Map([
         'the area in where { mode: "within", queries }; categoryFilter, timeValidityFilter, maxResults and language stay.',
     },
   ],
+  [
+    "tomtom-reverse-geocode",
+    {
+      lastRelease: "1.7.0",
+      replacedBy: ["tomtom-locate-place"],
+      message:
+        "tomtom-reverse-geocode was replaced by tomtom-locate-place, which names the address at a position given " +
+        "instead of a query: position stays as [longitude, latitude], radius becomes radiusMeters, and entityType, " +
+        "language and view stay. heading has no counterpart.",
+    },
+  ],
 ]);
 
 /**

@@ -27,6 +27,7 @@ const mocks = {
   geocodeAddress: vi.fn(),
   fetchBoundaries: vi.fn(),
   fuzzySearch: vi.fn(),
+  reverseGeocode: vi.fn(),
 };
 
 vi.mock("../../services/search/searchService", async (importOriginal) => ({
@@ -35,6 +36,7 @@ vi.mock("../../services/search/searchService", async (importOriginal) => ({
   geocodeAddress: mocks.geocodeAddress,
   fetchBoundaries: mocks.fetchBoundaries,
   fuzzySearch: mocks.fuzzySearch,
+  reverseGeocode: mocks.reverseGeocode,
 }));
 
 vi.mock("../shared/inputs/resolve-where", async (importOriginal) => ({
@@ -502,5 +504,102 @@ describe("locatePlaceHandler on recorded answers", () => {
     }
 
     expect(oneRequest / LANDMARKS.length).toBeGreaterThan(0.5);
+  });
+});
+
+describe("locatePlaceHandler at a position", () => {
+  const DAMRAK = [4.893233, 52.373497];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.reverseGeocode.mockResolvedValue(loadFixture("orbis-reverse-geocode"));
+  });
+
+  it("names the address at the position, with no name search", async () => {
+    const result = parse(
+      await locatePlaceHandler({
+        position: DAMRAK,
+        radiusMeters: 50,
+        entityType: "Municipality",
+        language: "nl-NL",
+        view: "IN",
+      })
+    );
+
+    expect(mocks.reverseGeocode).toHaveBeenCalledWith(DAMRAK, {
+      radiusMeters: 50,
+      entityType: "Municipality",
+      language: "nl-NL",
+      view: "IN",
+    });
+    expect(mocks.fuzzySearch).not.toHaveBeenCalled();
+    expect(result.located).toBe("Damrak 97, 1012 LP Amsterdam");
+    expect(result.type).toBe("FeatureCollection");
+    expect(result.features[0].properties.address.municipality).toBe("Amsterdam");
+  });
+
+  it("says nothing is named near a position without an address", async () => {
+    mocks.reverseGeocode.mockResolvedValue({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [0, 0] },
+    });
+
+    const result = parse(await locatePlaceHandler({ position: [0, 0] }));
+
+    expect(result.located).toBeUndefined();
+    expect(result.features).toHaveLength(1);
+    expect(result.note).toContain("radiusMeters");
+  });
+
+  it("returns the point as its geometry, beside the place it names", async () => {
+    const result = parse(
+      await locatePlaceHandler({ position: DAMRAK, response_detail: "geometry" })
+    );
+
+    const point = { type: "Point", coordinates: [4.89352, 52.37335] };
+    expect(result.features[0].geometry.type).toBe("Point");
+    expect(result.geometry).toMatchObject({
+      type: "FeatureCollection",
+      features: [{ geometry: point }],
+    });
+  });
+
+  it("gives the app the one place, to fly to", async () => {
+    const response = await locatePlaceHandler({ position: DAMRAK, show_ui: true });
+
+    expect(response[APP_DATA]?.data).toMatchObject({
+      type: "Feature",
+      id: "fyDCIhV9vOZdrmT-3581Sw",
+    });
+  });
+
+  it.each([
+    [{ position: DAMRAK, query: "Damrak" }, ["position", "query"]],
+    [{ position: DAMRAK, where: { mode: "global" as const } }, ["position", "where"]],
+  ])("rejects a position with a query or a scope: %j", async (params, inputs) => {
+    const response = await locatePlaceHandler(params);
+
+    expect(response.isError).toBe(true);
+    expect(parse(response).details).toEqual({ inputs });
+    expect(mocks.reverseGeocode).not.toHaveBeenCalled();
+  });
+
+  it("rejects a call with neither a query nor a position", async () => {
+    const response = await locatePlaceHandler({});
+
+    expect(response.isError).toBe(true);
+    expect(response.content[0].text).toContain("Give `query`");
+  });
+
+  it("rejects the position inputs beside a query, naming them", async () => {
+    const response = await locatePlaceHandler({
+      query: "Damrak",
+      radiusMeters: 50,
+      language: "nl-NL",
+    });
+
+    expect(response.isError).toBe(true);
+    expect(parse(response).details).toEqual({ inputs: ["radiusMeters", "language"] });
+    expect(mocks.fuzzySearch).not.toHaveBeenCalled();
   });
 });

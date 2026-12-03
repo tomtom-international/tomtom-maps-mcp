@@ -29,10 +29,7 @@ import {
   tomtomDiscoverPlacesSchema,
   tomtomLocatePlaceSchema,
 } from "../schemas/search/discoverPlacesSchema";
-import {
-  tomtomPOICategoriesSchema,
-  tomtomReverseGeocodeSearchSchema,
-} from "../schemas/search/searchSchema";
+import { tomtomPOICategoriesSchema } from "../schemas/search/searchSchema";
 import { omittedUnlessGeometry } from "../schemas/shared/responseOptions";
 import { tomtomGetTrafficSchema } from "../schemas/traffic/trafficSchema";
 import {
@@ -51,7 +48,7 @@ import { dynamicMapHandler } from "./services/dynamic-map";
 import { getTrafficHandler } from "./services/get-traffic";
 import { locatePlaceHandler } from "./services/locate-place";
 import { planRouteHandler } from "./services/plan-route";
-import { poiCategoriesHandler, reverseGeocodeHandler } from "./services/search";
+import { poiCategoriesHandler } from "./services/search";
 import { type ToolApp, type ToolAppCategory, type ToolEntry, toolEntry } from "./shared/tool-entry";
 
 /**
@@ -123,8 +120,9 @@ export const TOOL_REGISTRY = [
     title: "TomTom Locate Place",
     description:
       "Resolve ONE named place, address or landmark to its coordinates — and optionally its " +
-      "BOUNDARY POLYGON. Use when you need a single specific place rather than a list: an address " +
-      "to coordinates, a landmark's position, or a city or neighbourhood's outline. " +
+      "BOUNDARY POLYGON — or name the address at a coordinate. Use when you need a single " +
+      "specific place rather than a list: an address to coordinates, a landmark's position, a " +
+      "city or neighbourhood's outline, or the street, postcode, city or country at a point. " +
       'Say where in the query itself — "Dam Square, Amsterdam" — and a match in that area wins; ' +
       "without it a global index can answer in the wrong country. " +
       'For a city, district or neighbourhood\'s boundary set `response_detail: "geometry"` — ' +
@@ -133,8 +131,9 @@ export const TOOL_REGISTRY = [
       "When several places share the name, the alternatives are reported so you can disambiguate " +
       "with `where` rather than silently getting the wrong one, and when nothing is named exactly " +
       "what was asked for the response says so — treat `located` as the answer, not the query. " +
-      "For a LIST of matching places use tomtom-discover-places; for coordinates to an address use " +
-      "tomtom-reverse-geocode. " +
+      "For a coordinate, give `position` as [longitude, latitude] instead of `query`, and " +
+      '`entityType: "Municipality"` (or "Country", …) for the area it lies in rather than its ' +
+      "address. For a LIST of places around a coordinate use tomtom-discover-places. " +
       omittedUnlessGeometry("The boundary", "is"),
     inputSchema: tomtomLocatePlaceSchema,
     handler: locatePlaceHandler,
@@ -144,16 +143,6 @@ export const TOOL_REGISTRY = [
       "Where is the Eiffel Tower?",
       "Get me the boundary of De Jordaan",
       "Find the lat/lon for Damrak 1, Amsterdam",
-    ],
-  }),
-  toolEntry({
-    name: "tomtom-reverse-geocode",
-    title: "TomTom Reverse Geocode",
-    description: "Convert coordinates to addresses.",
-    inputSchema: tomtomReverseGeocodeSearchSchema,
-    handler: reverseGeocodeHandler,
-    app: PLACES_AND_ROUTES_APP,
-    examplePrompts: [
       "What address is at 52.3791, 4.8994?",
       "Which street is this coordinate on: 48.8584, 2.2945?",
     ],
