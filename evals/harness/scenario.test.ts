@@ -24,6 +24,7 @@ import type { ToolCall } from "../vendor/types";
 import type { AgentRun } from "./mcp-agent";
 import {
   expectAnyToolCalled,
+  expectationOnTarget,
   expectEveryToolCallWith,
   expectNoneOfToolsCalled,
   expectToolCallCount,
@@ -229,5 +230,39 @@ describe("existing assertions", () => {
   it("expectToolCallCount is exact", () => {
     expect(expectToolCallCount(r, "a", 2)).toBeUndefined();
     expect(expectToolCallCount(r, "a", 1)).toContain("called 2");
+  });
+});
+
+describe("expectationOnTarget", () => {
+  const hasPosition = (input: { position?: unknown }) => input.position !== undefined;
+  const hasQuery = (input: { query?: unknown }) => input.query !== undefined;
+  const reverseGeocoding = {
+    expectedTool: "tomtom-locate-place",
+    expectedArgs: { "tomtom-locate-place": hasPosition, "tomtom-get-traffic": hasQuery },
+    expectedArgsTogether: { "tomtom-locate-place": () => true },
+    supersedes: { tool: "tomtom-reverse-geocode", expectedArgs: hasQuery },
+  };
+
+  it("keeps the scenario as written where the superseded tool is gone", () => {
+    const { supersedes: _, ...written } = reverseGeocoding;
+    expect(expectationOnTarget(reverseGeocoding, ["tomtom-locate-place"])).toEqual(written);
+  });
+
+  it("expects the superseded tool, with its own check, where the target still lists it", () => {
+    expect(
+      expectationOnTarget(reverseGeocoding, ["tomtom-locate-place", "tomtom-reverse-geocode"])
+    ).toEqual({
+      expectedTool: "tomtom-reverse-geocode",
+      expectedArgs: { "tomtom-get-traffic": hasQuery, "tomtom-reverse-geocode": hasQuery },
+      expectedArgsTogether: {},
+    });
+  });
+
+  it("checks no arguments of the superseded tool when it names none", () => {
+    const { expectedArgs } = expectationOnTarget(
+      { ...reverseGeocoding, supersedes: { tool: "tomtom-reverse-geocode" } },
+      ["tomtom-reverse-geocode"]
+    );
+    expect(expectedArgs).toEqual({ "tomtom-get-traffic": hasQuery });
   });
 });

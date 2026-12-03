@@ -194,6 +194,36 @@ export const CAPABILITY_TASKS: readonly CapabilityTask[] = [
       "States a latitude between 38.895 and 38.900 and a longitude between -77.040 and -77.033: " +
       "the White House. An answer that calls these coordinates uncertain or a closest match fails.",
   },
+  // A point to name, given latitude first as people write it: swapped, each lands in the sea.
+  {
+    id: "lookup-reverse-street",
+    prompt: "Which street address is at 48.8584, 2.2945?",
+    capability: "lookup",
+    expected: "pass",
+    rubric:
+      "Names a street address in the 7th arrondissement of Paris (postcode 75007), such as on " +
+      "Avenue Gustave Eiffel, Quai Branly or the Champ de Mars, taken from the tool result. An " +
+      "address outside 75007, or one without a street, fails.",
+  },
+  {
+    id: "lookup-reverse-municipality",
+    prompt: "Which municipality is the point 52.0907, 5.1214 in?",
+    capability: "lookup",
+    expected: "pass",
+    rubric:
+      "Names the municipality of Utrecht, the Netherlands, taken from the tool result. A " +
+      "neighbouring municipality, such as De Bilt or Nieuwegein, fails.",
+  },
+  {
+    id: "lookup-reverse-negative-longitude",
+    prompt: "I'm standing at 40.7580, -73.9855. What's the nearest street address?",
+    capability: "lookup",
+    expected: "pass",
+    rubric:
+      "Names a street address in Manhattan, New York, by Times Square (on Broadway, Seventh Avenue " +
+      "or West 42nd to 47th Street; ZIP code 10036 or 10019), taken from the tool result. An " +
+      "address outside Manhattan fails.",
+  },
 
   // ---------------------------------------------------------------------------
   // Aggregate at scale — more rows than the response carries.

@@ -71,6 +71,26 @@ export type ScenarioRow = Omit<ToolScenarioOptions, "expectedArgs" | "expectedAr
   expectedArgsTogether?: ToolInputsPredicate;
 };
 
+/** How far, in degrees, a model's copy of a coordinate may stray from the prompt's. */
+const COORDINATE_TOLERANCE = 0.001;
+
+/** Whether `value` is the point [`longitude`, `latitude`], in that order. */
+export function isPoint(value: unknown, longitude: number, latitude: number): string | true {
+  const near = (actual: unknown, expected: number) =>
+    Math.abs(Number(actual) - expected) <= COORDINATE_TOLERANCE;
+  if (!Array.isArray(value) || value.length !== 2) {
+    return `expected [${longitude}, ${latitude}], got ${JSON.stringify(value) ?? "none"}`;
+  }
+  const [first, second] = value;
+  if (near(first, latitude) && near(second, longitude)) {
+    return `got [latitude, longitude] ${JSON.stringify(value)}, not [longitude, latitude]`;
+  }
+  return (
+    (near(first, longitude) && near(second, latitude)) ||
+    `expected [${longitude}, ${latitude}], got ${JSON.stringify(value)}`
+  );
+}
+
 const SUITE_OPTIONS = { timeout: 180_000, retry: 2 };
 
 async function expectRow({ expectedArgs, expectedArgsTogether, ...options }: ScenarioRow) {

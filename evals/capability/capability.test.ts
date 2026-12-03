@@ -61,7 +61,7 @@ import { CAPABILITY_TASKS, type CapabilityTask } from "./tasks";
 import { DEMANDING_TASKS, type DemandingTask } from "./tasks-demanding";
 
 /**
- * Which corpus to run: the 33-task `standard` one, or `demanding`
+ * Which corpus to run: the 36-task `standard` one, or `demanding`
  * (`tasks-demanding.ts`), whose tasks are judged against a live oracle and may
  * span several turns. Stamped into the report, as the two are not comparable.
  */

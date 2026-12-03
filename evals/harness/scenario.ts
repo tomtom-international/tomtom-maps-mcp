@@ -30,6 +30,7 @@
 
 import type { LanguageModel, ModelMessage } from "ai";
 import { expect } from "vitest";
+import { DEFAULT_TOOLS } from "../../src/tools/tool-registry";
 import { totalTokens } from "../vendor/types";
 import { type AgentRun, runAgent, type ToolMode } from "./mcp-agent";
 import { MODELS } from "./model";
@@ -299,6 +300,12 @@ export interface ToolScenarioOptions {
    * via this tool" stays expressible.
    */
   acceptNoToolCall?: string;
+  /**
+   * The tool that answered this question before `expectedTool` absorbed it. A target that
+   * still advertises it is scored against it instead, its `expectedArgs` replacing
+   * `expectedTool`'s, so one question measures the surfaces before and after the merge.
+   */
+  supersedes?: { tool: string; expectedArgs?: ToolInputPredicate };
   /** Defaults to `mocked`; selection scenarios should never need `live`. */
   mode?: ToolMode;
 }
@@ -330,6 +337,39 @@ const firstArgProblem = (
   }
   return undefined;
 };
+
+/** The parts of a scenario {@link expectationOnTarget} rewrites. */
+type Expectation = Pick<
+  ToolScenarioOptions,
+  "expectedTool" | "expectedArgs" | "expectedArgsTogether"
+>;
+
+const withoutTool = <Check>(
+  checks: Readonly<Record<string, Check>> | undefined,
+  tool: string
+): Record<string, Check> =>
+  Object.fromEntries(Object.entries(checks ?? {}).filter(([name]) => name !== tool));
+
+/**
+ * The expectation on a target advertising `advertised`, this tree's tools by default: the
+ * scenario as written, or, when the target still lists the tool `expectedTool` superseded, that
+ * tool with its own argument check.
+ */
+export function expectationOnTarget(
+  { supersedes, ...expectation }: Expectation & Pick<ToolScenarioOptions, "supersedes">,
+  advertised: readonly string[] = DEFAULT_TOOLS.map((entry) => entry.name)
+): Expectation {
+  if (!supersedes || !advertised.includes(supersedes.tool)) return expectation;
+  const { expectedTool, expectedArgs, expectedArgsTogether } = expectation;
+  return {
+    expectedTool: supersedes.tool,
+    expectedArgs: {
+      ...withoutTool(expectedArgs, expectedTool),
+      ...(supersedes.expectedArgs && { [supersedes.tool]: supersedes.expectedArgs }),
+    },
+    expectedArgsTogether: withoutTool(expectedArgsTogether, expectedTool),
+  };
+}
 
 /**
  * The expectation as it will actually be evaluated.
@@ -397,26 +437,28 @@ const skipUnrepresentable = (
 export const createToolScenarioRunner =
   (models: readonly { id: string; model: LanguageModel }[] = MODELS) =>
   async ({
-    expectedTool,
     prompt,
     acceptedAlternatives = [],
     forbiddenTools = [],
     priorTurns,
     inOrder,
-    expectedArgs,
-    expectedArgsTogether,
     acceptNoToolCall,
     mode = DEFAULT_SCENARIO_MODE,
+    ...written
   }: ToolScenarioOptions): Promise<ScenarioOutcome> => {
     assertTransportForTarget();
+
+    const session = mode === "stdio" ? await getSharedSession() : undefined;
+    const { expectedTool, expectedArgs, expectedArgsTogether } = expectationOnTarget(
+      written,
+      session?.toolNames
+    );
 
     const { accepted, banned, legacy } = resolveExpectation({
       expectedTool,
       acceptedAlternatives,
       forbiddenTools,
     });
-
-    const session = mode === "stdio" ? await getSharedSession() : undefined;
 
     // A scenario only means something if the target advertises a tool that could
     // satisfy it. The legacy map answers that for the pre-consolidation surface;

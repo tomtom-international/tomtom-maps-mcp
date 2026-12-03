@@ -18,7 +18,8 @@
  * `expectedArgs`: which `where` mode, which area, which radius or detour.
  */
 
-import { describeRegistryScenarios, describeScenarios, type ScenarioRow } from "./helpers";
+import { priorTurn, toolCall } from "../harness/seed";
+import { describeRegistryScenarios, describeScenarios, isPoint, type ScenarioRow } from "./helpers";
 
 /** Reads `where.mode`, tolerating the model omitting `where` entirely. */
 const mode = (input: { where?: { mode?: string } }): string | undefined => input.where?.mode;
@@ -30,6 +31,7 @@ type Input = Record<string, unknown> & {
     mode?: string;
     queries?: string[];
     query?: string;
+    position?: unknown;
     radiusMeters?: number;
     locations?: { query?: string }[];
     maxDetourTimeSeconds?: number;
@@ -293,3 +295,127 @@ describeScenarios(
     },
   ].map(harderSearch)
 );
+
+/** The point named as `position`, [longitude, latitude], with no name looked up in its place. */
+const positionAt =
+  (longitude: number, latitude: number) =>
+  (input: { position?: unknown; query?: unknown }): string | true =>
+    input.query === undefined
+      ? isPoint(input.position, longitude, latitude)
+      : "a name was looked up (`query`) instead of the point";
+
+/**
+ * A coordinate to name: locate-place with `position`, or reverse-geocode on a target that
+ * still lists it, with the point in the same order either way.
+ */
+const reverseGeocoding = (
+  prompt: string,
+  [longitude, latitude]: [number, number],
+  row: Pick<ScenarioRow, "name" | "priorTurns"> = {}
+): ScenarioRow => {
+  const atPoint = positionAt(longitude, latitude);
+  return {
+    prompt,
+    expectedTool: "tomtom-locate-place",
+    expectedArgs: atPoint,
+    supersedes: { tool: "tomtom-reverse-geocode", expectedArgs: atPoint },
+    forbiddenTools: ["tomtom-discover-places"],
+    ...row,
+  };
+};
+
+/** A drive whose checkpoint holds a point and the town near it, but no street. */
+const checkpointSeed = () =>
+  priorTurn(
+    "Driving from Paris to Barcelona, where will I be after four hours?",
+    [
+      toolCall(
+        "tomtom-plan-route",
+        {
+          locations: [{ query: "Paris" }, { query: "Barcelona" }],
+          checkpoints: [{ afterMinutes: 240 }],
+        },
+        {
+          type: "FeatureCollection",
+          features: [
+            {
+              type: "Feature",
+              properties: {
+                summary: { lengthInMeters: 1_035_000, travelTimeInSeconds: 33_300 },
+                checkpoints: [
+                  { afterMinutes: 240, position: [3.0823, 45.7772], near: "Clermont-Ferrand" },
+                ],
+              },
+            },
+          ],
+          show_ui: true,
+          tool: "tomtom-plan-route",
+        }
+      ),
+    ],
+    "After four hours you will be near Clermont-Ferrand, at 3.0823, 45.7772."
+  );
+
+describeScenarios("coordinates to an address", [
+  reverseGeocoding("What address is at 52.3791, 4.8994?", [4.8994, 52.3791]),
+  reverseGeocoding("Which street is this coordinate on: 48.8584, 2.2945?", [2.2945, 48.8584]),
+  reverseGeocoding("I'm at 40.7580, -73.9855 — what's the nearest address?", [-73.9855, 40.758]),
+  reverseGeocoding("Reverse geocode 51.5007, -0.1246", [-0.1246, 51.5007]),
+  reverseGeocoding("¿Qué dirección hay en 41.4036, 2.1744?", [2.1744, 41.4036]),
+  reverseGeocoding("What's the postcode at 52.3600, 4.8852?", [4.8852, 52.36]),
+  reverseGeocoding("Which city is 45.4642, 9.1900 in?", [9.19, 45.4642]),
+  reverseGeocoding("Which country is the point 46.8182, 8.2275 in?", [8.2275, 46.8182]),
+  reverseGeocoding("What's the street address at lon 4.8994, lat 52.3791?", [4.8994, 52.3791]),
+  reverseGeocoding("What street is that on?", [3.0823, 45.7772], {
+    name: "names the street at a point an earlier result gave",
+    priorTurns: checkpointSeed,
+  }),
+]);
+
+/** A name looked up as `query`, with no `position` beside it. */
+const nameLookedUp =
+  (name: string) =>
+  (input: { query?: string; position?: unknown }): string | true => {
+    if (input.position !== undefined) return "a `position` was given for a named place";
+    return (
+      String(input.query ?? "")
+        .toLowerCase()
+        .includes(name) || `query does not name ${name}`
+    );
+  };
+
+/** Places around a point, searched there rather than first named. */
+const aroundPoint = (prompt: string, [longitude, latitude]: [number, number]): ScenarioRow => ({
+  prompt,
+  expectedTool: "tomtom-discover-places",
+  expectedArgs: all(hasMode("nearby"), (input) =>
+    isPoint(input.where?.position, longitude, latitude)
+  ),
+  forbiddenTools: ["tomtom-locate-place", "tomtom-reverse-geocode"],
+});
+
+describeScenarios("coordinate prompts that are not reverse geocoding", [
+  {
+    name: "looks up a name, not a point: What are the coordinates of Dam Square, Amsterdam?",
+    prompt: "What are the coordinates of Dam Square, Amsterdam?",
+    expectedTool: "tomtom-locate-place",
+    forbiddenTools: ["tomtom-discover-places"],
+    expectedArgs: nameLookedUp("dam square"),
+  },
+  {
+    name: "looks up a name, not a point: Find the lat/lon for Damrak 1, Amsterdam",
+    prompt: "Find the lat/lon for Damrak 1, Amsterdam",
+    expectedTool: "tomtom-locate-place",
+    forbiddenTools: ["tomtom-discover-places"],
+    expectedArgs: nameLookedUp("damrak"),
+  },
+  {
+    name: "looks up a name, not a point: Where is the Eiffel Tower?",
+    prompt: "Where is the Eiffel Tower?",
+    expectedTool: "tomtom-locate-place",
+    forbiddenTools: ["tomtom-discover-places"],
+    expectedArgs: nameLookedUp("eiffel"),
+  },
+  aroundPoint("What's around 52.3791, 4.8994?", [4.8994, 52.3791]),
+  aroundPoint("Restaurants near 48.8584, 2.2945", [2.2945, 48.8584]),
+]);
