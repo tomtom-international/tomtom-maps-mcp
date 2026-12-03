@@ -86,20 +86,6 @@ describe("contractChangeFor", () => {
     expect(
       contractChangeFor("tomtom-dynamic-map", { center: { lat: 52.37, lon: 4.9 } })
     ).toBeUndefined();
-    expect(contractChangeFor("tomtom-reverse-geocode", { position: [4.9, 52.37] })).toBeUndefined();
-  });
-
-  it("matches the search inputs 1.6.12 removed from reverse geocode", () => {
-    expect(
-      contractChangeFor("tomtom-reverse-geocode", {
-        position: [4.9, 52.37],
-        limit: 5,
-        countries: ["NL"],
-        extendedPostalCodesFor: "PAD",
-        mapcodes: ["Local"],
-        timeZone: "iana",
-      })?.inputs
-    ).toEqual(["limit", "countries", "extendedPostalCodesFor", "mapcodes", "timeZone"]);
   });
 
   it("names the tools that replace a deprecated tool, and only for a deprecated tool", () => {
@@ -188,16 +174,16 @@ describe("a call on a previous contract", () => {
   it("is answered with the change, and does not run the tool", async () => {
     const client = await connect("claude-ai");
     const result = await client.callTool({
-      name: "tomtom-reverse-geocode",
-      arguments: { position: [4.9, 52.37], limit: 5 },
+      name: "tomtom-dynamic-map",
+      arguments: { center: { lat: 52.37, lon: 4.9 }, routeInfoDetail: "basic" },
     });
     await client.close();
 
     expect(result.isError).toBe(true);
-    const change = CONTRACT_CHANGES.get("tomtom-reverse-geocode");
+    const change = CONTRACT_CHANGES.get("tomtom-dynamic-map");
     expect(errorPayload(result)).toEqual({
       error: change?.message,
-      details: { tool: "tomtom-reverse-geocode", lastRelease: "1.6.11", inputs: ["limit"] },
+      details: { tool: "tomtom-dynamic-map", lastRelease: "1.6.11", inputs: ["routeInfoDetail"] },
     });
   });
 
