@@ -194,7 +194,7 @@ export const CAPABILITY_TASKS: readonly CapabilityTask[] = [
       "States a latitude between 38.895 and 38.900 and a longitude between -77.040 and -77.033: " +
       "the White House. An answer that calls these coordinates uncertain or a closest match fails.",
   },
-  // A point to name, given latitude first as people write it: swapped, each lands in the sea.
+  // A point to name, given latitude first as people write it: swapped, each lands far from the place.
   {
     id: "lookup-reverse-street",
     prompt: "Which street address is at 48.8584, 2.2945?",

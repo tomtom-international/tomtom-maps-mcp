@@ -19,7 +19,8 @@
  */
 
 import { priorTurn, toolCall } from "../harness/seed";
-import { describeRegistryScenarios, describeScenarios, isPoint, type ScenarioRow } from "./helpers";
+import { isPoint } from "../harness/scenario";
+import { describeRegistryScenarios, describeScenarios, type ScenarioRow } from "./helpers";
 
 /** Reads `where.mode`, tolerating the model omitting `where` entirely. */
 const mode = (input: { where?: { mode?: string } }): string | undefined => input.where?.mode;
@@ -142,11 +143,24 @@ describeRegistryScenarios("search tool selection", [
   { tool: "tomtom-poi-categories" },
 ]);
 
-const singleNamedPlace = (prompt: string): ScenarioRow => ({
+/** A name looked up as `query`, with no `position` beside it. */
+const nameLookedUp =
+  (name: string) =>
+  (input: { query?: string; position?: unknown }): string | true => {
+    if (input.position !== undefined) return "a `position` was given for a named place";
+    return (
+      String(input.query ?? "")
+        .toLowerCase()
+        .includes(name) || `query does not name ${name}`
+    );
+  };
+
+const singleNamedPlace = (prompt: string, named: string): ScenarioRow => ({
   name: `routes a single named place to locate-place, not the list tool: ${prompt}`,
   prompt,
   expectedTool: "tomtom-locate-place",
   forbiddenTools: ["tomtom-discover-places"],
+  expectedArgs: nameLookedUp(named),
 });
 
 describeScenarios("search argument shape", [
@@ -191,8 +205,8 @@ describeScenarios("search argument shape", [
       input.response_detail === "geometry" ||
       'response_detail was not "geometry", so no boundary would be returned',
   },
-  singleNamedPlace("What are the coordinates of Dam Square, Amsterdam?"),
-  singleNamedPlace("Where is Dam Square, Amsterdam?"),
+  singleNamedPlace("What are the coordinates of Dam Square, Amsterdam?", "dam square"),
+  singleNamedPlace("Where is Dam Square, Amsterdam?", "dam square"),
 ]);
 
 /**
@@ -342,10 +356,14 @@ const checkpointSeed = () =>
               type: "Feature",
               properties: {
                 summary: { lengthInMeters: 1_035_000, travelTimeInSeconds: 33_300 },
-                checkpoints: [
-                  { afterMinutes: 240, position: [3.0823, 45.7772], near: "Clermont-Ferrand" },
-                ],
               },
+            },
+          ],
+          checkpoints: [
+            {
+              afterMinutes: 240,
+              position: [3.0823, 45.7772],
+              near: "Clermont-Ferrand, Auvergne-Rhône-Alpes, France",
             },
           ],
           show_ui: true,
@@ -372,18 +390,6 @@ describeScenarios("coordinates to an address", [
   }),
 ]);
 
-/** A name looked up as `query`, with no `position` beside it. */
-const nameLookedUp =
-  (name: string) =>
-  (input: { query?: string; position?: unknown }): string | true => {
-    if (input.position !== undefined) return "a `position` was given for a named place";
-    return (
-      String(input.query ?? "")
-        .toLowerCase()
-        .includes(name) || `query does not name ${name}`
-    );
-  };
-
 /** Places around a point, searched there rather than first named. */
 const aroundPoint = (prompt: string, [longitude, latitude]: [number, number]): ScenarioRow => ({
   prompt,
@@ -395,27 +401,8 @@ const aroundPoint = (prompt: string, [longitude, latitude]: [number, number]): S
 });
 
 describeScenarios("coordinate prompts that are not reverse geocoding", [
-  {
-    name: "looks up a name, not a point: What are the coordinates of Dam Square, Amsterdam?",
-    prompt: "What are the coordinates of Dam Square, Amsterdam?",
-    expectedTool: "tomtom-locate-place",
-    forbiddenTools: ["tomtom-discover-places"],
-    expectedArgs: nameLookedUp("dam square"),
-  },
-  {
-    name: "looks up a name, not a point: Find the lat/lon for Damrak 1, Amsterdam",
-    prompt: "Find the lat/lon for Damrak 1, Amsterdam",
-    expectedTool: "tomtom-locate-place",
-    forbiddenTools: ["tomtom-discover-places"],
-    expectedArgs: nameLookedUp("damrak"),
-  },
-  {
-    name: "looks up a name, not a point: Where is the Eiffel Tower?",
-    prompt: "Where is the Eiffel Tower?",
-    expectedTool: "tomtom-locate-place",
-    forbiddenTools: ["tomtom-discover-places"],
-    expectedArgs: nameLookedUp("eiffel"),
-  },
+  singleNamedPlace("Find the lat/lon for Damrak 1, Amsterdam", "damrak"),
+  singleNamedPlace("Where is the Eiffel Tower?", "eiffel"),
   aroundPoint("What's around 52.3791, 4.8994?", [4.8994, 52.3791]),
   aroundPoint("Restaurants near 48.8584, 2.2945", [2.2945, 48.8584]),
 ]);

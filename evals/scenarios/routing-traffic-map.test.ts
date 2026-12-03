@@ -16,7 +16,8 @@
 
 import type { ModelMessage } from "ai";
 import { liveSeed, priorTurn, toolCall } from "../harness/seed";
-import { describeRegistryScenarios, describeScenarios, isPoint, type ScenarioRow } from "./helpers";
+import { isPoint } from "../harness/scenario";
+import { describeRegistryScenarios, describeScenarios, type ScenarioRow } from "./helpers";
 
 /**
  * Context for prompts that point at something ("these three cities", "this

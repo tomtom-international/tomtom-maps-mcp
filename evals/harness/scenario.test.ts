@@ -31,6 +31,7 @@ import {
   expectToolCalledInOrder,
   expectToolCalledWith,
   expectToolCallsTogether,
+  isPoint,
 } from "./scenario";
 
 const run = (...calls: ToolCall[]): AgentRun => ({
@@ -264,5 +265,28 @@ describe("expectationOnTarget", () => {
       ["tomtom-reverse-geocode"]
     );
     expect(expectedArgs).toEqual({ "tomtom-get-traffic": hasQuery });
+  });
+});
+
+describe("isPoint", () => {
+  it("accepts [longitude, latitude] within 0.001 degrees", () => {
+    expect(isPoint([4.8994, 52.3791], 4.8994, 52.3791)).toBe(true);
+    expect(isPoint([4.8999, 52.3786], 4.8994, 52.3791)).toBe(true);
+  });
+
+  it("names a swapped latitude and longitude", () => {
+    expect(isPoint([52.3791, 4.8994], 4.8994, 52.3791)).toBe(
+      "got [latitude, longitude] [52.3791,4.8994], not [longitude, latitude]"
+    );
+  });
+
+  it("rejects a point further off, and anything that is not a pair", () => {
+    expect(isPoint([4.9014, 52.3791], 4.8994, 52.3791)).toBe(
+      "expected [4.8994, 52.3791], got [4.9014,52.3791]"
+    );
+    expect(isPoint([4.8994, 52.3791, 0], 4.8994, 52.3791)).toBe(
+      "expected [4.8994, 52.3791], got [4.8994,52.3791,0]"
+    );
+    expect(isPoint(undefined, 4.8994, 52.3791)).toBe("expected [4.8994, 52.3791], got none");
   });
 });
