@@ -534,7 +534,8 @@ describe("locatePlaceHandler at a position", () => {
     });
     expect(mocks.fuzzySearch).not.toHaveBeenCalled();
     expect(result.located).toBe("Damrak 97, 1012 LP Amsterdam");
-    expect(result.properties.address.municipality).toBe("Amsterdam");
+    expect(result.type).toBe("FeatureCollection");
+    expect(result.features[0].properties.address.municipality).toBe("Amsterdam");
   });
 
   it("says nothing is named near a position without an address", async () => {
@@ -546,17 +547,29 @@ describe("locatePlaceHandler at a position", () => {
     const result = parse(await locatePlaceHandler({ position: [0, 0] }));
 
     expect(result.located).toBeUndefined();
+    expect(result.features).toHaveLength(1);
     expect(result.note).toContain("radiusMeters");
   });
 
-  it("returns the point as its geometry", async () => {
+  it("returns the point as its geometry, beside the place it names", async () => {
     const result = parse(
       await locatePlaceHandler({ position: DAMRAK, response_detail: "geometry" })
     );
 
-    expect(result.geometry.features[0].geometry).toEqual({
-      type: "Point",
-      coordinates: [4.89352, 52.37335],
+    const point = { type: "Point", coordinates: [4.89352, 52.37335] };
+    expect(result.features[0].geometry.type).toBe("Point");
+    expect(result.geometry).toMatchObject({
+      type: "FeatureCollection",
+      features: [{ geometry: point }],
+    });
+  });
+
+  it("gives the app the one place, to fly to", async () => {
+    const response = await locatePlaceHandler({ position: DAMRAK, show_ui: true });
+
+    expect(response[APP_DATA]?.data).toMatchObject({
+      type: "Feature",
+      id: "fyDCIhV9vOZdrmT-3581Sw",
     });
   });
 
