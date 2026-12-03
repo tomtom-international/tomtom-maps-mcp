@@ -90,7 +90,10 @@ const POSITION_INPUTS = [
   "view",
 ] as const satisfies readonly (keyof ReverseGeocodeOptions)[];
 
-/** The address at `position`, or the area containing it with `entityType`. */
+/**
+ * The address at `position`, or the area containing it with `entityType`, as the one feature of a
+ * FeatureCollection: the shape a name returns, which `response_detail: "geometry"` adds a key to.
+ */
 async function namePosition(
   position: Position,
   options: ReverseGeocodeOptions,
@@ -101,10 +104,12 @@ async function namePosition(
 ): Promise<ToolResponse> {
   logger.debug({ lng: position[0], lat: position[1] }, "Locate position");
   const place = await reverseGeocode(position, options);
-  return buildToolResponse(place, trimSearchResponse, {
+  return buildToolResponse({ type: "FeatureCollection", features: [place] }, trimSearchResponse, {
     showUI: show_ui,
     responseDetail: response_detail,
-    geometry: (full) => [toFeature(full.geometry, { place: 0 })],
+    // The app flies to one Place, where a box around a single point would say nothing.
+    appData: place,
+    geometry: () => [toFeature(place.geometry, { place: 0 })],
     context: place.properties
       ? { located: candidateLabel(place) }
       : {
@@ -124,7 +129,8 @@ export async function locatePlaceHandler(params: LocatePlaceParams): Promise<Too
       if (query !== undefined || where) {
         throw new IncorrectError(
           "Give `query` to locate a named place, or `position` to name a point, not both. " +
-            "`where` scopes a `query` only.",
+            "`where` scopes a `query` only: to look for a name near a point, give the point as " +
+            '`where: { mode: "nearby", position }`.',
           {
             inputs: [
               "position",

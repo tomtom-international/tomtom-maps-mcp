@@ -179,9 +179,7 @@ export function checkLocateResponse(data, { located, boundary } = {}) {
   if (located && !data.located.toLowerCase().includes(located.toLowerCase())) {
     return `located "${data.located}", expected it to name ${located}`;
   }
-  // A name comes back as a FeatureCollection, a position as the one Feature at it.
-  const point = data.type === "Feature" ? data.geometry : data.features?.[0]?.geometry;
-  if (point?.type !== "Point") return "the located place is not a Point";
+  if (data.features?.[0]?.geometry?.type !== "Point") return "features[0] is not a Point";
   if (boundary) {
     const type = data.geometry?.features?.[0]?.geometry?.type;
     if (type !== "Polygon" && type !== "MultiPolygon") return `boundary geometry is ${type}`;

@@ -98,7 +98,9 @@ describe("contractChangeFor", () => {
       "Deprecated: use tomtom-locate-place instead."
     );
     expect(
-      text(contractChangeFor("tomtom-reverse-geocode", { position: [4.9, 52.37], limit: 5 }))
+      text(
+        contractChangeFor("tomtom-dynamic-map", { center: { lat: 52.37, lon: 4.9, label: "Home" } })
+      )
     ).not.toContain("Deprecated:");
   });
 

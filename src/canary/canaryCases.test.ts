@@ -81,11 +81,19 @@ describe("CANARY_CASES", () => {
       ["first result is 1337 m from Amsterdam Centraal, over 1000 m"],
     ],
     ["tomtom-locate-place", { type: "FeatureCollection", features: [] }, ["no results"]],
-    ["tomtom-locate-place position", place([4.9003, 52.3789]), []],
-    ["tomtom-locate-place position", place([4.9003, 52.3789], "BE"), ["country is BE, not NL"]],
     [
       "tomtom-locate-place position",
-      { type: "Feature", properties: {} },
+      { type: "FeatureCollection", features: [place([4.9003, 52.3789])] },
+      [],
+    ],
+    [
+      "tomtom-locate-place position",
+      { type: "FeatureCollection", features: [place([4.9003, 52.3789], "BE")] },
+      ["country is BE, not NL"],
+    ],
+    [
+      "tomtom-locate-place position",
+      { type: "FeatureCollection", features: [{ type: "Feature", properties: {} }] },
       ["country is missing, not NL"],
     ],
     ["tomtom-discover-places", { type: "FeatureCollection", features: [place([4.9, 52.37])] }, []],
