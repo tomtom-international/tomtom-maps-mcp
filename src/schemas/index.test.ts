@@ -21,7 +21,6 @@ describe("schemas index", () => {
   it("should export all expected schemas", () => {
     expect(Object.keys(schemas).sort()).toEqual(
       [
-        "tomtomReverseGeocodeSearchSchema",
         "tomtomDynamicMapSchema",
         "tomtomGetTrafficSchema",
         "tomtomDataVizSchema",

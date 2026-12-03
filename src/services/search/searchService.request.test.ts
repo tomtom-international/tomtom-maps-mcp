@@ -66,13 +66,12 @@ describe("Search SDK Service request parameters", () => {
     return (await lastRecorded(call)).url;
   }
 
-  it("sends the reverse geocode radius, heading and view", async () => {
+  it("sends the reverse geocode radius and view", async () => {
     const url = await lastRequest(() =>
-      reverseGeocode([4.89707, 52.377956], { radius: 250, heading: 90, view: "IN" })
+      reverseGeocode([4.89707, 52.377956], { radiusMeters: 250, view: "IN" })
     );
 
     expect(url.searchParams.get("radiusInMeters")).toBe("250");
-    expect(url.searchParams.get("vehicleHeadingInDegrees")).toBe("90");
     expect(url.searchParams.get("geopoliticalView")).toBe("IN");
   });
 
@@ -94,13 +93,6 @@ describe("Search SDK Service request parameters", () => {
     ],
   ])("rejects a %s position with a bounding box before calling the API", async (_name, call) => {
     await expect(call()).rejects.toThrow("Give position or boundingBox, not both");
-    expect(requests).toHaveLength(0);
-  });
-
-  it("rejects a reverse geocode entityType with heading, which it ignores", async () => {
-    await expect(
-      reverseGeocode([4.89707, 52.377956], { entityType: "Municipality", heading: 90 })
-    ).rejects.toThrow("entityType ignores heading");
     expect(requests).toHaveLength(0);
   });
 

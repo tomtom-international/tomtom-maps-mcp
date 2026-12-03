@@ -14,41 +14,7 @@
  * limitations under the License.
  */
 
-import { geographyTypes, geopoliticalViews } from "@tomtom-org/maps-sdk/core";
 import { z } from "zod";
-import { coordinateSchema } from "../routing/common";
-import { responseDetailSchema, uiVisibilityParam } from "../shared/responseOptions";
-
-export const tomtomReverseGeocodeSearchSchema = {
-  position: coordinateSchema.describe(
-    "Position as [longitude, latitude] to reverse geocode (GeoJSON convention). " +
-      "Precision to 4+ decimal places recommended. Example: [4.89707, 52.377956]."
-  ),
-  ...uiVisibilityParam,
-  response_detail: responseDetailSchema,
-  language: z
-    .string()
-    .optional()
-    .describe(
-      "Preferred language for results using IETF language tags. Examples: 'en-US', 'fr-FR', 'de-DE', 'es-ES'"
-    ),
-  view: z
-    .enum(geopoliticalViews)
-    .optional()
-    .describe("Geopolitical view for disputed territories."),
-  radius: z.number().optional().describe("Search radius in meters. Default: 100"),
-  heading: z
-    .number()
-    .optional()
-    .describe("Heading direction in degrees (0-360) for improved accuracy on roads"),
-  entityType: z
-    .string()
-    .optional()
-    .describe(
-      `Filter by geography entity types, comma-separated: ${geographyTypes.join(", ")}. ` +
-        "Not with heading, which the API then ignores."
-    ),
-};
 
 export const tomtomPOICategoriesSchema = {
   filters: z
@@ -61,7 +27,4 @@ export const tomtomPOICategoriesSchema = {
     ),
 };
 
-export type ReverseGeocodeSearchParams = z.input<
-  z.ZodObject<typeof tomtomReverseGeocodeSearchSchema>
->;
 export type PoiCategoriesParams = z.input<z.ZodObject<typeof tomtomPOICategoriesSchema>>;

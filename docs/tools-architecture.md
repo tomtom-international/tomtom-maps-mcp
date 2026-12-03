@@ -92,7 +92,7 @@ flowchart LR
   REG --> URI["ui://&lt;ns&gt;/&lt;appName&gt;/app.html"]
 ```
 
-All 8 model-visible tools declare an app, and 4 apps are built: the five search and
+All 7 model-visible tools declare an app, and 4 apps are built: the four search and
 routing tools share `PLACES_AND_ROUTES_APP`. A built app no row references is an orphan.
 
 The registry row is the only link between a tool and its app. `app.category` and
@@ -217,14 +217,13 @@ src/
 
 ## The tool surface
 
-**8 model-visible tools + 4 app-internal.** All are read-only, idempotent
+**7 model-visible tools + 4 app-internal.** All are read-only, idempotent
 lookups, so `READ_ONLY_ANNOTATIONS` applies to every one.
 
 | Tool | App |
 | --- | --- |
 | `tomtom-discover-places` | ✓ |
 | `tomtom-locate-place` | ✓ |
-| `tomtom-reverse-geocode` | ✓ |
 | `tomtom-poi-categories` | ✓ |
 | `tomtom-plan-route` | ✓ |
 | `tomtom-get-traffic` | ✓ |

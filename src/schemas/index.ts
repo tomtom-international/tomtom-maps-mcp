@@ -16,11 +16,10 @@
 
 import { tomtomDataVizSchema } from "./dataViz/dataVizSchema";
 import { tomtomDynamicMapSchema } from "./map/dynamicMapSchema";
-import { tomtomPOICategoriesSchema, tomtomReverseGeocodeSearchSchema } from "./search/searchSchema";
+import { tomtomPOICategoriesSchema } from "./search/searchSchema";
 import { tomtomGetTrafficSchema } from "./traffic/trafficSchema";
 
 export const schemas = {
-  tomtomReverseGeocodeSearchSchema,
   tomtomDynamicMapSchema,
   tomtomGetTrafficSchema,
   tomtomDataVizSchema,

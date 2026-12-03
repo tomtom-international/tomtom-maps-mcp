@@ -50,9 +50,9 @@ import {
 import type { MultiPolygon, Polygon, Position } from "geojson";
 import type {
   DiscoverPlacesParams,
+  LocatePlaceParams,
   MaxDetourWhere,
 } from "../../schemas/search/discoverPlacesSchema";
-import type { ReverseGeocodeSearchParams } from "../../schemas/search/searchSchema";
 import { IncorrectError } from "../../types/types";
 import { logger } from "../../utils/logger";
 import { tomtomCallParams } from "../base/tomtomClient";
@@ -80,8 +80,8 @@ export type FuzzySearchOptions = PlacesSearchOptions &
   Pick<DiscoverPlacesParams, "countries"> &
   GeoBiasOptions;
 export type ReverseGeocodeOptions = Pick<
-  ReverseGeocodeSearchParams,
-  "language" | "view" | "radius" | "heading" | "entityType"
+  LocatePlaceParams,
+  "language" | "view" | "radiusMeters" | "entityType"
 >;
 
 function nonEmpty<T extends object>(value: T): T | undefined {
@@ -166,13 +166,6 @@ export async function reverseGeocode(
 
   logger.debug({ lng: position[0], lat: position[1] }, "Reverse geocoding via SDK");
 
-  if (options.entityType !== undefined && options.heading !== undefined) {
-    throw new IncorrectError("entityType ignores heading: give one or the other", {
-      entityType: options.entityType,
-      heading: options.heading,
-    });
-  }
-
   const params: ReverseGeocodingParams = {
     ...callParams,
     position,
@@ -181,8 +174,7 @@ export async function reverseGeocode(
   const language = toSupportedLanguage(options.language);
   if (language) params.language = language;
   if (options.view) params.geopoliticalView = options.view;
-  if (options.radius !== undefined) params.radiusMeters = options.radius;
-  if (options.heading !== undefined) params.heading = options.heading;
+  if (options.radiusMeters !== undefined) params.radiusMeters = options.radiusMeters;
   const geographyTypes = toGeographyTypes(options.entityType, "entityType");
   if (geographyTypes) params.geographyTypes = geographyTypes;
 

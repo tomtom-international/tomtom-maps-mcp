@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **BREAKING**: `tomtom-locate-place` names the address at a coordinate, and `tomtom-reverse-geocode` is retired, so the model sees 7 tools. Give `position` as [longitude, latitude] instead of `query` to get the address, street, postcode, city and country there, with `located` naming it. `entityType` names the area the point lies in, such as its municipality or country, and `radiusMeters`, `language` and `view` work as before. `radius` is now `radiusMeters`, and `heading` is gone. A call to `tomtom-reverse-geocode` returns an error that says how its inputs map.
+
 ## [1.7.0] - 2026-12-02
 
 ### Added

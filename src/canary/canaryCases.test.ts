@@ -22,9 +22,11 @@ import { cannedApiResponse } from "../services/shared/cannedApiResponses";
 import { recordFetch } from "../services/shared/recordFetch";
 import { CANARY_CASES, type CanaryCase } from "./canaryCases";
 
-const caseFor = (tool: string): CanaryCase => {
-  const found = CANARY_CASES.find((canaryCase) => canaryCase.tool === tool);
-  if (!found) throw new Error(`No canary case calls ${tool}`);
+const nameOf = (canaryCase: CanaryCase): string => canaryCase.name ?? canaryCase.tool;
+
+const caseFor = (name: string): CanaryCase => {
+  const found = CANARY_CASES.find((canaryCase) => nameOf(canaryCase) === name);
+  if (!found) throw new Error(`No canary case is named ${name}`);
   return found;
 };
 
@@ -40,10 +42,10 @@ const route = (lengthInMeters: number) => ({
 });
 
 describe("CANARY_CASES", () => {
-  it("calls one tool per upstream it watches", () => {
-    expect(CANARY_CASES.map((canaryCase) => canaryCase.tool)).toEqual([
+  it("runs one case per upstream it watches", () => {
+    expect(CANARY_CASES.map(nameOf)).toEqual([
       "tomtom-locate-place",
-      "tomtom-reverse-geocode",
+      "tomtom-locate-place position",
       "tomtom-discover-places",
       "tomtom-poi-categories",
       "tomtom-plan-route",
@@ -79,9 +81,13 @@ describe("CANARY_CASES", () => {
       ["first result is 1337 m from Amsterdam Centraal, over 1000 m"],
     ],
     ["tomtom-locate-place", { type: "FeatureCollection", features: [] }, ["no results"]],
-    ["tomtom-reverse-geocode", place([4.9003, 52.3789]), []],
-    ["tomtom-reverse-geocode", place([4.9003, 52.3789], "BE"), ["country is BE, not NL"]],
-    ["tomtom-reverse-geocode", { type: "Feature", properties: {} }, ["country is missing, not NL"]],
+    ["tomtom-locate-place position", place([4.9003, 52.3789]), []],
+    ["tomtom-locate-place position", place([4.9003, 52.3789], "BE"), ["country is BE, not NL"]],
+    [
+      "tomtom-locate-place position",
+      { type: "Feature", properties: {} },
+      ["country is missing, not NL"],
+    ],
     ["tomtom-discover-places", { type: "FeatureCollection", features: [place([4.9, 52.37])] }, []],
     ["tomtom-discover-places", { type: "FeatureCollection", features: [] }, ["no results"]],
     ["tomtom-poi-categories", { poiCategories: [{ code: "PARKING_GARAGE" }] }, []],

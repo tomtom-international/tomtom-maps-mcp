@@ -18,6 +18,8 @@ import type { Position } from "geojson";
 import { metresBetween } from "../services/map/geometryUtils";
 
 export interface CanaryCase {
+  /** What its result is logged as, when another case calls the same tool. */
+  name?: string;
   tool: string;
   arguments: Record<string, unknown>;
   check: (data: unknown) => string[];
@@ -55,7 +57,8 @@ export const CANARY_CASES: CanaryCase[] = [
     },
   },
   {
-    tool: "tomtom-reverse-geocode",
+    name: "tomtom-locate-place position",
+    tool: "tomtom-locate-place",
     arguments: { position: AMSTERDAM_CENTRAAL },
     check: (data) => {
       const country = (data as ToolData).properties?.address?.countryCode;

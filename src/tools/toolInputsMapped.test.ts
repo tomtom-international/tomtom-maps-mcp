@@ -21,7 +21,6 @@ import type {
   DiscoverPlacesParams,
   LocatePlaceParams,
 } from "../schemas/search/discoverPlacesSchema";
-import type { ReverseGeocodeSearchParams } from "../schemas/search/searchSchema";
 import type { GetTrafficParams } from "../schemas/traffic/trafficSchema";
 import type { RouteOptions } from "../services/routing/routingService";
 import type {
@@ -48,12 +47,6 @@ type Unmapped<Schema, Options, Handled extends PropertyKey = never> = Exclude<
 >;
 
 describe("every tool input is mapped", () => {
-  it("reverse geocode", () => {
-    expectTypeOf<
-      Unmapped<ReverseGeocodeSearchParams, ReverseGeocodeOptions, "position">
-    >().toBeNever();
-  });
-
   it("plan route", () => {
     // The handler plans extra routes for these, reverse-geocodes the checkpoints and lists the
     // guidance as directions.
@@ -86,7 +79,13 @@ describe("every tool input is mapped", () => {
   });
 
   it("locate place", () => {
-    // The handler resolves `where` to a scope.
-    expectTypeOf<Unmapped<LocatePlaceParams, LookupOptions, "query" | "where">>().toBeNever();
+    // The handler resolves `where` to a scope, and reverse geocodes a `position`.
+    expectTypeOf<
+      Unmapped<
+        LocatePlaceParams,
+        LookupOptions & ReverseGeocodeOptions,
+        "query" | "where" | "position"
+      >
+    >().toBeNever();
   });
 });

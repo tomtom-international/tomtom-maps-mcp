@@ -47,30 +47,6 @@ const removed = (...paths: string[]): ContractTrigger[] =>
  */
 export const CONTRACT_CHANGES: ReadonlyMap<string, ContractChange> = new Map([
   [
-    "tomtom-reverse-geocode",
-    {
-      lastRelease: "1.6.11",
-      triggers: removed(
-        "limit",
-        "countries",
-        "extendedPostalCodesFor",
-        "mapcodes",
-        "timeZone",
-        "returnMatchType",
-        "returnSpeedLimit",
-        "allowFreeformNewLine",
-        "returnRoadClass",
-        "callback",
-        "filter"
-      ),
-      message:
-        "tomtom-reverse-geocode no longer takes limit, countries, extendedPostalCodesFor, mapcodes, timeZone, " +
-        "returnMatchType, returnSpeedLimit, allowFreeformNewLine, returnRoadClass, callback or filter, and none of " +
-        "them has a counterpart. Addresses no longer carry buildingNumber, street, streetNameAndNumber, routeNumbers " +
-        "or localName, and neighbourhood is neighborhood.",
-    },
-  ],
-  [
     "tomtom-dynamic-map",
     {
       lastRelease: "1.6.11",
