@@ -143,6 +143,9 @@ misleads or the model picked wrong.
   argument checks are off, and the number is a tool family match. A scenario
   expecting a tool the target lacks is left out of the denominator, and a
   prohibition the consolidation made unsatisfiable is dropped and recorded.
+- **A tool another absorbed** is named in a row's `supersedes`, with its own
+  argument check: a target that still advertises it is scored against it, so the
+  same question measures the surface before the merge and after.
 
 ## Capability: `capability/`
 
@@ -151,11 +154,12 @@ says act, don't narrate, and never fabricate; the server's initialize `instructi
 follow it. Agent and judge run at temperature 0, which the AI SDK drops for
 reasoning models (gpt-5.x), so those vary between runs: compare medians.
 
-**The standard corpus** (`tasks.ts`, 33 tasks) labels each task with what it probes:
+**The standard corpus** (`tasks.ts`, 36 tasks) labels each task with what it probes:
 
-- `expected: "pass"` (22): eleven `lookup-*` tasks, four of them place names a
-  search answers with the wrong place (`lookup-place-name-*`), and the eleven
-  `route-analysis` ones. `answered` is asserted.
+- `expected: "pass"` (25): fourteen `lookup-*` tasks, four of them place names a
+  search answers with the wrong place (`lookup-place-name-*`) and three a point
+  to name (`lookup-reverse-*`), and the eleven `route-analysis` ones. `answered`
+  is asserted.
 - `expected: "blocked"` (11): not answerable on the legacy surface, `blockedBy`
   saying why. Recorded, not asserted.
 

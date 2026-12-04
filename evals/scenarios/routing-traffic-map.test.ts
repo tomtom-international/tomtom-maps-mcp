@@ -16,6 +16,7 @@
 
 import type { ModelMessage } from "ai";
 import { liveSeed, priorTurn, toolCall } from "../harness/seed";
+import { isPoint } from "../harness/scenario";
 import { describeRegistryScenarios, describeScenarios, type ScenarioRow } from "./helpers";
 
 /**
@@ -320,3 +321,43 @@ describeScenarios(
     },
   ].map(routeAnalysis)
 );
+
+/** The tools that put a name to a point, a wasted hop where a tool takes the coordinates as they are. */
+const NO_ADDRESS_LOOKUP = ["tomtom-locate-place", "tomtom-reverse-geocode"];
+
+describeScenarios("coordinates that need no address", [
+  {
+    name: "routes between two coordinates as positions, naming neither",
+    prompt: "How long is the drive from 52.3791, 4.8994 to 51.9225, 4.4792?",
+    expectedTool: "tomtom-plan-route",
+    forbiddenTools: [...NO_ADDRESS_LOOKUP, "tomtom-dynamic-map"],
+    expectedArgs: (input: { locations?: { position?: unknown }[] }) => {
+      const [origin, destination] = input.locations ?? [];
+      const atOrigin = isPoint(origin?.position, 4.8994, 52.3791);
+      return atOrigin === true ? isPoint(destination?.position, 4.4792, 51.9225) : atOrigin;
+    },
+  },
+  {
+    name: "asks for traffic around a coordinate without naming it first",
+    prompt: "Any traffic incidents within 1 km of 52.3791, 4.8994?",
+    expectedTool: "tomtom-get-traffic",
+    forbiddenTools: [...NO_ADDRESS_LOOKUP, "tomtom-dynamic-map"],
+    expectedArgs: inWhere((where) => {
+      if (where.mode !== "nearby") return `expected mode "nearby", got "${where.mode ?? "none"}"`;
+      const radius = where.radiusMeters ?? 0;
+      return radius >= 800 && radius <= 1200
+        ? isPoint(where.position, 4.8994, 52.3791)
+        : `expected radiusMeters near 1000, got ${where.radiusMeters ?? "none"}`;
+    }),
+  },
+  {
+    name: "pins a coordinate on the map without naming it first",
+    prompt: "Put a pin on the map at 52.3791, 4.8994",
+    expectedTool: "tomtom-dynamic-map",
+    forbiddenTools: [...NO_ADDRESS_LOOKUP, "tomtom-data-viz"],
+    expectedArgs: (input: { markers?: { lat?: number; lon?: number }[] }) =>
+      input.markers?.some(
+        (marker) => isPoint([marker.lon, marker.lat], 4.8994, 52.3791) === true
+      ) || "no marker at 52.3791, 4.8994",
+  },
+]);

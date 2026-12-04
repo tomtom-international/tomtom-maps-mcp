@@ -30,6 +30,7 @@
 
 import type { LanguageModel, ModelMessage } from "ai";
 import { expect } from "vitest";
+import { DEFAULT_TOOLS } from "../../src/tools/tool-registry";
 import { totalTokens } from "../vendor/types";
 import { type AgentRun, runAgent, type ToolMode } from "./mcp-agent";
 import { MODELS } from "./model";
@@ -254,6 +255,26 @@ const describeInput = (input: unknown): string => {
   }
 };
 
+/** How far, in degrees, a model's copy of a coordinate may stray from the prompt's. */
+const COORDINATE_TOLERANCE = 0.001;
+
+/** Whether `value` is the point [`longitude`, `latitude`], in that order. */
+export function isPoint(value: unknown, longitude: number, latitude: number): string | true {
+  const near = (actual: unknown, expected: number) =>
+    Math.abs(Number(actual) - expected) <= COORDINATE_TOLERANCE;
+  if (!Array.isArray(value) || value.length !== 2) {
+    return `expected [${longitude}, ${latitude}], got ${JSON.stringify(value) ?? "none"}`;
+  }
+  const [first, second] = value;
+  if (near(first, latitude) && near(second, longitude)) {
+    return `got [latitude, longitude] ${JSON.stringify(value)}, not [longitude, latitude]`;
+  }
+  return (
+    (near(first, longitude) && near(second, latitude)) ||
+    `expected [${longitude}, ${latitude}], got ${JSON.stringify(value)}`
+  );
+}
+
 /**
  * One classification scenario: a user `prompt` plus what counts as routing it
  * correctly. Passes when the agent calls `expectedTool` (or any
@@ -299,6 +320,12 @@ export interface ToolScenarioOptions {
    * via this tool" stays expressible.
    */
   acceptNoToolCall?: string;
+  /**
+   * The tool that answered this question before `expectedTool` absorbed it. A target that
+   * still advertises it is scored against it instead, its `expectedArgs` replacing
+   * `expectedTool`'s, so one question measures the surfaces before and after the merge.
+   */
+  supersedes?: { tool: string; expectedArgs?: ToolInputPredicate };
   /** Defaults to `mocked`; selection scenarios should never need `live`. */
   mode?: ToolMode;
 }
@@ -330,6 +357,39 @@ const firstArgProblem = (
   }
   return undefined;
 };
+
+/** The parts of a scenario {@link expectationOnTarget} rewrites. */
+type Expectation = Pick<
+  ToolScenarioOptions,
+  "expectedTool" | "expectedArgs" | "expectedArgsTogether"
+>;
+
+const withoutTool = <Check>(
+  checks: Readonly<Record<string, Check>> | undefined,
+  tool: string
+): Record<string, Check> =>
+  Object.fromEntries(Object.entries(checks ?? {}).filter(([name]) => name !== tool));
+
+/**
+ * The expectation on a target advertising `advertised`, this tree's tools by default: the
+ * scenario as written, or, when the target still lists the tool `expectedTool` superseded, that
+ * tool with its own argument check.
+ */
+export function expectationOnTarget(
+  { supersedes, ...expectation }: Expectation & Pick<ToolScenarioOptions, "supersedes">,
+  advertised: readonly string[] = DEFAULT_TOOLS.map((entry) => entry.name)
+): Expectation {
+  if (!supersedes || !advertised.includes(supersedes.tool)) return expectation;
+  const { expectedTool, expectedArgs, expectedArgsTogether } = expectation;
+  return {
+    expectedTool: supersedes.tool,
+    expectedArgs: {
+      ...withoutTool(expectedArgs, expectedTool),
+      ...(supersedes.expectedArgs && { [supersedes.tool]: supersedes.expectedArgs }),
+    },
+    expectedArgsTogether: withoutTool(expectedArgsTogether, expectedTool),
+  };
+}
 
 /**
  * The expectation as it will actually be evaluated.
@@ -397,26 +457,28 @@ const skipUnrepresentable = (
 export const createToolScenarioRunner =
   (models: readonly { id: string; model: LanguageModel }[] = MODELS) =>
   async ({
-    expectedTool,
     prompt,
     acceptedAlternatives = [],
     forbiddenTools = [],
     priorTurns,
     inOrder,
-    expectedArgs,
-    expectedArgsTogether,
     acceptNoToolCall,
     mode = DEFAULT_SCENARIO_MODE,
+    ...written
   }: ToolScenarioOptions): Promise<ScenarioOutcome> => {
     assertTransportForTarget();
+
+    const session = mode === "stdio" ? await getSharedSession() : undefined;
+    const { expectedTool, expectedArgs, expectedArgsTogether } = expectationOnTarget(
+      written,
+      session?.toolNames
+    );
 
     const { accepted, banned, legacy } = resolveExpectation({
       expectedTool,
       acceptedAlternatives,
       forbiddenTools,
     });
-
-    const session = mode === "stdio" ? await getSharedSession() : undefined;
 
     // A scenario only means something if the target advertises a tool that could
     // satisfy it. The legacy map answers that for the pre-consolidation surface;

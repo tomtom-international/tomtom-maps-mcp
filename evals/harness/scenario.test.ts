@@ -24,12 +24,14 @@ import type { ToolCall } from "../vendor/types";
 import type { AgentRun } from "./mcp-agent";
 import {
   expectAnyToolCalled,
+  expectationOnTarget,
   expectEveryToolCallWith,
   expectNoneOfToolsCalled,
   expectToolCallCount,
   expectToolCalledInOrder,
   expectToolCalledWith,
   expectToolCallsTogether,
+  isPoint,
 } from "./scenario";
 
 const run = (...calls: ToolCall[]): AgentRun => ({
@@ -229,5 +231,62 @@ describe("existing assertions", () => {
   it("expectToolCallCount is exact", () => {
     expect(expectToolCallCount(r, "a", 2)).toBeUndefined();
     expect(expectToolCallCount(r, "a", 1)).toContain("called 2");
+  });
+});
+
+describe("expectationOnTarget", () => {
+  const hasPosition = (input: { position?: unknown }) => input.position !== undefined;
+  const hasQuery = (input: { query?: unknown }) => input.query !== undefined;
+  const reverseGeocoding = {
+    expectedTool: "tomtom-locate-place",
+    expectedArgs: { "tomtom-locate-place": hasPosition, "tomtom-get-traffic": hasQuery },
+    expectedArgsTogether: { "tomtom-locate-place": () => true },
+    supersedes: { tool: "tomtom-reverse-geocode", expectedArgs: hasQuery },
+  };
+
+  it("keeps the scenario as written where the superseded tool is gone", () => {
+    const { supersedes: _, ...written } = reverseGeocoding;
+    expect(expectationOnTarget(reverseGeocoding, ["tomtom-locate-place"])).toEqual(written);
+  });
+
+  it("expects the superseded tool, with its own check, where the target still lists it", () => {
+    expect(
+      expectationOnTarget(reverseGeocoding, ["tomtom-locate-place", "tomtom-reverse-geocode"])
+    ).toEqual({
+      expectedTool: "tomtom-reverse-geocode",
+      expectedArgs: { "tomtom-get-traffic": hasQuery, "tomtom-reverse-geocode": hasQuery },
+      expectedArgsTogether: {},
+    });
+  });
+
+  it("checks no arguments of the superseded tool when it names none", () => {
+    const { expectedArgs } = expectationOnTarget(
+      { ...reverseGeocoding, supersedes: { tool: "tomtom-reverse-geocode" } },
+      ["tomtom-reverse-geocode"]
+    );
+    expect(expectedArgs).toEqual({ "tomtom-get-traffic": hasQuery });
+  });
+});
+
+describe("isPoint", () => {
+  it("accepts [longitude, latitude] within 0.001 degrees", () => {
+    expect(isPoint([4.8994, 52.3791], 4.8994, 52.3791)).toBe(true);
+    expect(isPoint([4.8999, 52.3786], 4.8994, 52.3791)).toBe(true);
+  });
+
+  it("names a swapped latitude and longitude", () => {
+    expect(isPoint([52.3791, 4.8994], 4.8994, 52.3791)).toBe(
+      "got [latitude, longitude] [52.3791,4.8994], not [longitude, latitude]"
+    );
+  });
+
+  it("rejects a point further off, and anything that is not a pair", () => {
+    expect(isPoint([4.9014, 52.3791], 4.8994, 52.3791)).toBe(
+      "expected [4.8994, 52.3791], got [4.9014,52.3791]"
+    );
+    expect(isPoint([4.8994, 52.3791, 0], 4.8994, 52.3791)).toBe(
+      "expected [4.8994, 52.3791], got [4.8994,52.3791,0]"
+    );
+    expect(isPoint(undefined, 4.8994, 52.3791)).toBe("expected [4.8994, 52.3791], got none");
   });
 });
