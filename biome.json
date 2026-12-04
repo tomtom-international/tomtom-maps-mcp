@@ -7,15 +7,7 @@
     "defaultBranch": "main"
   },
   "files": {
-    "includes": [
-      "src/**/*",
-      "evals/**/*",
-      "!evals/**/report*.json",
-      "!evals/comparison.md",
-      "!evals/golden/runs",
-      "!evals/golden/reviews",
-      "!evals/golden/assignments"
-    ]
+    "includes": ["src/**/*", "evals/**/*"]
   },
   "formatter": {
     "enabled": true,

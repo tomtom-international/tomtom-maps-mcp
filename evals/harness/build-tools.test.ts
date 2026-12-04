@@ -30,7 +30,7 @@ describe("buildTools", () => {
   const tools = buildTools("mocked", []);
 
   it("exposes exactly the model-visible tools", () => {
-    expect(Object.keys(tools).sort()).toEqual(DEFAULT_TOOLS.map((e) => e.name).sort());
+    expect(Object.keys(tools).sort()).toEqual(DEFAULT_TOOLS.map((entry) => entry.name).sort());
   });
 
   it("converts every tool's Zod shape to a valid JSON Schema", async () => {

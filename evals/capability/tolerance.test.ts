@@ -16,7 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { DEMANDING_TASKS } from "./tasks-demanding";
-import { formatTolerance, measured } from "./tolerance";
+import { formatTolerance, measured, type Tolerance } from "./tolerance";
 
 describe("formatTolerance", () => {
   it("writes each kind of margin as the rubrics do", () => {
@@ -30,6 +30,12 @@ describe("formatTolerance", () => {
     expect(formatTolerance({ relative: 0.15, absolute: 0.3, below: 2, unit: "km" })).toBe(
       "±15% (±0.3 km when the reference is under 2 km)"
     );
+  });
+
+  it("takes no relative and absolute margin without `below`, whose rubric would drop a bound", () => {
+    // @ts-expect-error `absolute` beside `relative` needs `below`
+    const margin: Tolerance = { relative: 0.1, absolute: 3 };
+    expect(margin).toEqual({ relative: 0.1, absolute: 3 });
   });
 });
 

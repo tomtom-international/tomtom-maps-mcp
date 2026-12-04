@@ -37,6 +37,16 @@ const toolCallSchema = z.object({
   output: z.string(),
 }) satisfies z.ZodType<JudgeToolView>;
 
+/** The judge's verdict recorded with the run. */
+export const judgeSchema = z.object({
+  answered: z.boolean(),
+  grounded: z.boolean(),
+  acknowledgedLimit: z.boolean(),
+  madeClaims: z.boolean(),
+  reason: z.string(),
+  judgedOnCompleteData: z.boolean(),
+});
+
 const transcriptSchema = z.object({
   taskId: z.string(),
   capability: z.string(),
@@ -48,14 +58,7 @@ const transcriptSchema = z.object({
   reference: z.string().optional(),
   answer: z.string(),
   toolCalls: z.array(toolCallSchema),
-  judge: z.object({
-    answered: z.boolean(),
-    grounded: z.boolean(),
-    acknowledgedLimit: z.boolean(),
-    madeClaims: z.boolean(),
-    reason: z.string(),
-    judgedOnCompleteData: z.boolean(),
-  }),
+  judge: judgeSchema,
 });
 
 /** What the model was given before the first message, for reviewers to read. */
@@ -72,7 +75,7 @@ const contextSchema = z.object({
   filledInLater: z.boolean().default(false),
 });
 
-export const runSchema = z.object({
+const runSchema = z.object({
   model: z.string(),
   provider: z.string(),
   judgeModel: z.string(),
@@ -119,14 +122,15 @@ export function readRun(id: string, directory = RUNS_DIRECTORY): RecordedRun {
 
 /**
  * Validates and saves a run as `<date>-<time>-<model>-<corpus>.json`, and returns its path.
- * The time keeps two runs of one day apart.
+ * The time, to the second, keeps two runs apart.
  */
 export function writeRun(run: Omit<RecordedRun, "id">, directory = RUNS_DIRECTORY): string {
-  const stamp = run.generatedAt.slice(0, 16).replace(/[T:]/g, "-");
+  const stamp = run.generatedAt.slice(0, 19).replace(/[T:]/g, "-");
   const id = `${stamp}-${run.model}-${run.corpus}`.toLowerCase().replace(/[^a-z0-9.-]+/g, "-");
   fs.mkdirSync(directory, { recursive: true });
   const file = path.join(directory, `${id}.json`);
-  fs.writeFileSync(file, `${JSON.stringify(runSchema.parse(run), null, 2)}\n`);
+  // `wx`: a run never replaces another, and the reviews tied to it.
+  fs.writeFileSync(file, `${JSON.stringify(runSchema.parse(run), null, 2)}\n`, { flag: "wx" });
   return file;
 }
 

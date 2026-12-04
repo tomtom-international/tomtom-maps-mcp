@@ -20,6 +20,7 @@
 
 import { disputes, loadLabeledTasks } from "./agreement";
 import { tiebreakAssignments, writeAssignments } from "./assignments";
+import { reviewKey } from "./reviews";
 
 const { runs, reviewers, tasks } = loadLabeledTasks();
 const disputed = disputes(tasks, reviewers);
@@ -34,7 +35,7 @@ const unsettleable = disputed.filter(({ tiebreakers }) => !tiebreakers.length);
 if (unsettleable.length) {
   console.log(
     `No reviewer is left to settle: ${unsettleable
-      .map(({ task }) => `${task.runId}/${task.transcript.taskId}`)
+      .map(({ task }) => reviewKey(task.runId, task.transcript.taskId))
       .join(", ")}`
   );
 }

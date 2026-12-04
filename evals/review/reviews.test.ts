@@ -160,6 +160,21 @@ describe("saveReview and readReviews", () => {
     ]);
   });
 
+  it("keeps the first save's time when the same answer's review is saved again", () => {
+    const first = new Date("2026-11-16T10:00:00Z");
+    saveReview("rev-b", run, transcript.taskId, { labels }, directory, first);
+    const edited = saveReview(
+      "rev-b",
+      run,
+      transcript.taskId,
+      { labels, comment: "edited" },
+      directory,
+      new Date("2026-11-20T10:00:00Z")
+    );
+
+    expect(edited).toMatchObject({ comment: "edited", reviewedAt: first.toISOString() });
+  });
+
   it("returns no reviews before a reviewer's first save", () =>
     expect(readReviews("nobody", directory)).toEqual({}));
 
@@ -285,14 +300,16 @@ describe("readRun", () => {
     expect(() => readRun("missing", directory)).toThrow(/No recorded run/);
   });
 
-  it("saves a run under its time, model and corpus, and reads it back", () => {
+  it("saves a run under its time, model and corpus, reads it back, and never overwrites one", () => {
     const { id: _id, ...file } = run;
-    const saved = writeRun({ ...file, generatedAt: "2026-11-16T15:30:12.000Z" }, directory);
+    const recorded = { ...file, generatedAt: "2026-11-16T15:30:12.000Z" };
+    const saved = writeRun(recorded, directory);
 
-    expect(path.basename(saved)).toBe("2026-11-16-15-30-gpt-4.1-standard.json");
-    expect(readRun("2026-11-16-15-30-gpt-4.1-standard", directory).transcripts).toEqual([
+    expect(path.basename(saved)).toBe("2026-11-16-15-30-12-gpt-4.1-standard.json");
+    expect(readRun("2026-11-16-15-30-12-gpt-4.1-standard", directory).transcripts).toEqual([
       transcript,
     ]);
+    expect(() => writeRun(recorded, directory)).toThrow(/EEXIST/);
   });
 
   // The recorded runs are git-ignored, so CI has none and skips this.

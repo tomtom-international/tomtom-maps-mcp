@@ -21,6 +21,11 @@ import type { Agreement } from "./agreement";
 import type { Count, Metrics } from "./metrics";
 import { type FormQuestion, REVIEW_FORM } from "./reviews";
 
+/** How to read κ, in Landis and Koch's bands. */
+export const KAPPA_SCALE =
+  "κ reads as: below 0.21 slight, 0.21–0.40 fair, 0.41–0.60 moderate, 0.61–0.80 substantial, " +
+  "above 0.80 almost perfect.";
+
 export const percent = (count: number, of: number): string =>
   of ? `${Math.round((100 * count) / of)}%` : "–";
 

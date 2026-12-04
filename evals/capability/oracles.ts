@@ -38,6 +38,7 @@ import type {
 import * as turf from "@turf/turf";
 import type { Feature, Geometry, LineString, MultiPolygon, Polygon, Position } from "geojson";
 import { latLngToCell } from "h3-js";
+import { metresBetween } from "../../src/services/map/geometryUtils";
 import { getRoute } from "../../src/services/routing/routingService";
 import { fuzzySearch, searchInAreas } from "../../src/services/search/searchService";
 import { getTrafficIncidents } from "../../src/services/traffic/trafficService";
@@ -231,10 +232,9 @@ export const placeWithAddress = (place: Place): string =>
 
 /** Metres from a point to the nearest part of an incident's geometry. */
 export function metresToGeometry(point: Position, geometry: Feature["geometry"]): number {
-  if (geometry.type === "Point")
-    return turf.distance(point, geometry.coordinates, { units: "meters" });
+  if (geometry.type === "Point") return metresBetween(point, geometry.coordinates);
   if (geometry.type === "LineString") {
-    return turf.pointToLineDistance(point, geometry as LineString, { units: "meters" });
+    return turf.pointToLineDistance(point, geometry, { units: "meters" });
   }
   if (geometry.type === "MultiLineString") {
     return Math.min(
@@ -243,7 +243,7 @@ export function metresToGeometry(point: Position, geometry: Feature["geometry"])
       )
     );
   }
-  return turf.distance(point, turf.centroid(geometry).geometry.coordinates, { units: "meters" });
+  return metresBetween(point, turf.centroid(geometry).geometry.coordinates);
 }
 
 /** Metres along a line to the point on it nearest `point`. */
@@ -266,7 +266,6 @@ function localParts(date: Date, timeZone: string) {
       day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
-      weekday: "short",
       hourCycle: "h23",
     })
       .formatToParts(date)
@@ -278,7 +277,6 @@ function localParts(date: Date, timeZone: string) {
     day: Number(parts.day),
     hour: Number(parts.hour),
     minute: Number(parts.minute),
-    weekday: parts.weekday as string,
   };
 }
 
@@ -297,11 +295,23 @@ export function openAt(place: Place, at: LocalTime): boolean | undefined {
   return ranges.some(({ start, end }) => timeKey(start) <= key && key < timeKey(end));
 }
 
-/** The coming `weekday` ("Mon" … "Sun") in a time zone: today when it is that day. */
-export function comingWeekday(weekday: string, timeZone: string): LocalDate {
-  for (let offset = 0; offset < 7; offset += 1) {
-    const parts = localParts(new Date(Date.now() + offset * 86_400_000), timeZone);
-    if (parts.weekday === weekday) return { year: parts.year, month: parts.month, day: parts.day };
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+/**
+ * The coming `weekday` in a time zone: today when it is that day. Counts calendar dates
+ * from today's local date, since a day is not 24 hours across a daylight-saving change.
+ */
+export function comingWeekday(
+  weekday: (typeof WEEKDAYS)[number],
+  timeZone: string,
+  now = new Date()
+): LocalDate {
+  const today = localParts(now, timeZone);
+  for (let offset = 0; offset < WEEKDAYS.length; offset += 1) {
+    const date = new Date(Date.UTC(today.year, today.month - 1, today.day + offset));
+    if (WEEKDAYS[date.getUTCDay()] === weekday) {
+      return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+    }
   }
   throw new Error(`oracle: no ${weekday} in the coming week`);
 }
@@ -456,9 +466,6 @@ export const metresFromLine = (geometry: Geometry, line: LineString): number =>
       .map((vertex) => turf.pointToLineDistance(vertex, line, { units: "meters" }))
   );
 
-export const metresBetween = (a: Place, b: Place): number =>
-  turf.distance(a.geometry.coordinates, b.geometry.coordinates, { units: "meters" });
-
 /** A circle of `metres` around each place, to search around many places in one call. */
 export const circlesAround = (places: readonly Place[], metres: number): Polygon[] =>
   places.map(
@@ -468,7 +475,11 @@ export const circlesAround = (places: readonly Place[], metres: number): Polygon
 
 /** The places within `metres` of any of the centres. */
 export const withinAny = (places: readonly Place[], centres: readonly Place[], metres: number) =>
-  places.filter((place) => centres.some((centre) => metresBetween(centre, place) <= metres));
+  places.filter((place) =>
+    centres.some(
+      (centre) => metresBetween(centre.geometry.coordinates, place.geometry.coordinates) <= metres
+    )
+  );
 
 /** A centre with the places near it. */
 export type Group = { centre: Place; near: Place[] };
@@ -482,7 +493,9 @@ export const groupedWithin = (
   centres
     .map((centre) => ({
       centre,
-      near: places.filter((place) => metresBetween(centre, place) <= metres),
+      near: places.filter(
+        (place) => metresBetween(centre.geometry.coordinates, place.geometry.coordinates) <= metres
+      ),
     }))
     .sort((a, b) => b.near.length - a.near.length);
 
@@ -491,7 +504,7 @@ export const byDistanceFrom = (point: Position, places: readonly Place[]) =>
   places
     .map((place) => ({
       place,
-      metres: turf.distance(point, place.geometry.coordinates, { units: "meters" }),
+      metres: metresBetween(point, place.geometry.coordinates),
     }))
     .sort((a, b) => a.metres - b.metres);
 

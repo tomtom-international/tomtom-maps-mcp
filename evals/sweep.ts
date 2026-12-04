@@ -28,7 +28,14 @@ import {
   resolveModelIds,
   resolveProvider,
 } from "./harness/model";
-import { reportFiles, SWEEPS_DIR, splitList } from "./harness/reports";
+import {
+  notMeasuredIn,
+  reportFiles,
+  SWEEPS_DIR,
+  splitList,
+  stampOf,
+  unrunByBudgetIn,
+} from "./harness/reports";
 import {
   commitOf,
   type EvalSurface,
@@ -40,6 +47,48 @@ import { PHASES } from "./phases";
 
 export const SUITES = ["capability", "scenarios"] as const;
 export type Suite = (typeof SUITES)[number];
+
+/** A suite's run: its artefact rewritten, with the run's exit status, or why it was not. */
+export type Outcome =
+  | { recorded: true; status: number | null }
+  | { recorded: false; reason: string };
+
+/**
+ * Runs one suite against `target` through `runOnce`, which returns its exit status, once more when it rewrites
+ * no `artefact` or, for capability, leaves tasks not measured. A run that spent its token
+ * budget is not repeated, since a repeat would spend it again.
+ */
+export function runSuite(
+  target: Pick<SweepTarget, "label">,
+  suite: Suite,
+  artefact: string,
+  runOnce: () => number | null
+): Outcome {
+  let before = stampOf(artefact);
+  let reason = "";
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    if (attempt > 1) console.log(`\n  ${target.label} ${suite}: ${reason} — running it again.\n`);
+    const status = runOnce();
+    const after = stampOf(artefact);
+    if (after === null || after === before) {
+      reason = `exited ${status ?? "abnormally"} without rewriting ${path.relative(REPO_ROOT, artefact)}`;
+      continue;
+    }
+    if (suite === "scenarios") return { recorded: true, status };
+    const unrun = unrunByBudgetIn(artefact);
+    if (unrun) {
+      return {
+        recorded: false,
+        reason: `spent its EVAL_MAX_TOKENS budget with ${unrun} task(s) unrun, which a repeat would spend again`,
+      };
+    }
+    const missing = notMeasuredIn(artefact);
+    if (!missing) return { recorded: true, status };
+    reason = `left ${missing} task(s) not measured`;
+    before = after;
+  }
+  return { recorded: false, reason: `${reason}, twice` };
+}
 
 /** One checkout under test: a column of the report. */
 export interface SweepTarget {
@@ -198,7 +247,7 @@ export function planSweep(args: readonly string[], environment = process.env): S
       target: { type: "string", multiple: true },
       phases: { type: "string" },
       corpus: { type: "string", default: "standard" },
-      repeats: { type: "string", default: environment.EVAL_REPEAT ?? "3" },
+      repeats: { type: "string", default: "3" },
       models: { type: "string" },
       judge: { type: "string" },
       suites: { type: "string", default: SUITES.join(",") },

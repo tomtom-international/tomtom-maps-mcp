@@ -43,7 +43,7 @@ export type Capability =
   | "lookup"
   /** Requires aggregating over more rows than the response returns. */
   | "aggregate-at-scale"
-  /** Requires a field the trimmers delete (openingHours, categorySet, score…). */
+  /** Requires a field the trimmers delete or only summarise (opening hours' time ranges, score…). */
   | "deep-attributes"
   /** Requires route geometry or guidance, both stripped today. */
   | "route-geometry"
@@ -67,7 +67,7 @@ export type Capability =
    * Requires explaining a route rather than measuring it: which roads and
    * countries it crosses, how alternatives differ, how curvy it is, where the
    * driver will be when. The maps-sdk's route utilities derive these from the
-   * geometry and sections, which the trimmed response no longer carries.
+   * geometry and sections, which the trimmed response leaves out.
    */
   | "route-analysis"
   /**
@@ -277,7 +277,7 @@ export const CAPABILITY_TASKS: readonly CapabilityTask[] = [
   },
 
   // ---------------------------------------------------------------------------
-  // Deep attributes — fields the trimmers delete.
+  // Deep attributes — fields the trimmers delete or only summarise.
   // ---------------------------------------------------------------------------
   {
     id: "attributes-opening-hours",

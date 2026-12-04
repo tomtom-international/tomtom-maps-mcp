@@ -30,8 +30,10 @@ import {
   MEASURES,
   reviewerAgreement,
   settledLabels,
+  withoutOutages,
 } from "./agreement";
-import { formatShortAgreement, table } from "./metrics-format";
+import { formatShortAgreement, KAPPA_SCALE, table } from "./metrics-format";
+import { reviewKey } from "./reviews";
 
 const REPORT = path.resolve(import.meta.dirname, "../golden/agreement.md");
 
@@ -58,7 +60,7 @@ const quote = (text: string): string =>
     .map((line) => `> ${line}`)
     .join("\n");
 
-const taskId = (task: LabeledTask): string => `${task.runId}/${task.transcript.taskId}`;
+const keyOf = (task: LabeledTask): string => reviewKey(task.runId, task.transcript.taskId);
 
 /** Every reviewer's labels on a task, with their comment. */
 function reviewLines(task: LabeledTask): string {
@@ -90,7 +92,7 @@ function taskSection(task: LabeledTask, heading: string): string {
       : "**Tool calls:** none",
     ...transcript.toolCalls.map(
       (call, index) =>
-        `<details><summary>${index}. ${call.name} (${call.status})</summary>\n\n` +
+        `<details><summary>${index + 1}. ${call.name} (${call.status})</summary>\n\n` +
         `Input:\n\n\`\`\`json\n${call.input}\n\`\`\`\n\nOutput` +
         `${call.output.length > OUTPUT_CHARACTERS ? `, first ${OUTPUT_CHARACTERS} of ${call.output.length} characters` : ""}:` +
         `\n\n\`\`\`json\n${call.output.slice(0, OUTPUT_CHARACTERS)}\n\`\`\`\n\n</details>`
@@ -107,7 +109,7 @@ function disputeSection({ task, disputed, tiebreakers }: Dispute): string {
   const what = disputed.length ? `split on ${disputed.join(", ")}` : "one review only";
   return taskSection(
     task,
-    `${taskId(task)}: ${what}; tiebreak by ${tiebreakers.join(" or ") || "nobody left"}`
+    `${keyOf(task)}: ${what}; tiebreak by ${tiebreakers.join(" or ") || "nobody left"}`
   );
 }
 
@@ -137,13 +139,14 @@ function judgeDifferences(task: LabeledTask): string[] {
 
 const { reviewers, tasks } = loadLabeledTasks();
 const reviewed = reviewerAgreement(tasks);
-const judged = judgeAgreement(tasks);
+const judgedTasks = withoutOutages(tasks);
+const judged = judgeAgreement(judgedTasks);
 const disputed = disputes(tasks, reviewers);
 const disputesOfKind = (heading: string): Dispute[] =>
   disputed.filter(
     (dispute) => DISPUTE_KINDS.find(({ fits }) => fits(dispute))?.heading === heading
   );
-const judgeMismatches = tasks.filter((task) => judgeDifferences(task).length);
+const judgeMismatches = judgedTasks.filter((task) => judgeDifferences(task).length);
 const rubricFixes = tasks.filter((task) =>
   task.reviews.some(({ review }) => review.labels.outcome === "expected-answer-wrong")
 );
@@ -199,7 +202,7 @@ const summary = [
 const report = [
   "# Golden set: agreement",
   `Generated ${new Date().toISOString()} by \`pnpm evals:review:agreement\`.`,
-  "κ reads as: below 0.40 poor, 0.40–0.60 moderate, 0.60–0.80 substantial, above 0.80 almost perfect.",
+  KAPPA_SCALE,
   summary,
   "## Outcomes reviewers confused",
   table(["Outcomes", "Tasks"], outcomeConfusions(tasks)),
@@ -216,10 +219,10 @@ const report = [
   ]),
   "## The judge against settled labels",
   ...judgeMismatches.map((task) =>
-    taskSection(task, `${taskId(task)}: judge differs on ${judgeDifferences(task).join(", ")}`)
+    taskSection(task, `${keyOf(task)}: judge differs on ${judgeDifferences(task).join(", ")}`)
   ),
   "## Rubric fixes",
-  ...rubricFixes.map((task) => taskSection(task, taskId(task))),
+  ...rubricFixes.map((task) => taskSection(task, keyOf(task))),
 ].join("\n\n");
 
 fs.writeFileSync(REPORT, `${report}\n`);

@@ -75,9 +75,6 @@ export const EVAL_SYSTEM_PROMPT = [
  */
 export const WITH_SERVER_INSTRUCTIONS = process.env.EVAL_SERVER_INSTRUCTIONS !== "0";
 
-/** The ToolCall the toolkit defines, plus whether the server answered with `isError`. */
-export type RecordedToolCall = ToolCall & { isError?: boolean };
-
 /**
  * How the agent's tools are wired.
  *
@@ -100,7 +97,7 @@ export type ToolMode = "mocked" | "live" | "stdio";
  * turns and need the history back.
  */
 export interface AgentRun extends AgentUnderTestOutput {
-  toolCalls: RecordedToolCall[];
+  toolCalls: ToolCall[];
   usage: TokenUsage;
   messages: ModelMessage[];
 }
@@ -135,7 +132,7 @@ const cannedResult = (toolName: string): unknown => {
  * nothing hits the network. `mode: "live"` runs the real handlers, which is what
  * the capability benchmark needs.
  */
-export const buildTools = (mode: "mocked" | "live", calls: RecordedToolCall[]) =>
+export const buildTools = (mode: "mocked" | "live", calls: ToolCall[]) =>
   Object.fromEntries(
     DEFAULT_TOOLS.map((entry: ToolEntry) => [
       entry.name,
@@ -148,7 +145,9 @@ export const buildTools = (mode: "mocked" | "live", calls: RecordedToolCall[]) =
             calls.push({ name: entry.name, input, output });
             return output;
           }
-          const response = await (entry.handler as (p: unknown) => Promise<ToolResponse>)(input);
+          const response = await (entry.handler as (input: unknown) => Promise<ToolResponse>)(
+            input
+          );
           const output = unwrap(response);
           calls.push({ name: entry.name, input, output, isError: Boolean(response.isError) });
           return output;
@@ -165,7 +164,7 @@ export const buildTools = (mode: "mocked" | "live", calls: RecordedToolCall[]) =
 export function agentSetup(
   mode: ToolMode,
   session: StdioSession | undefined,
-  calls: RecordedToolCall[]
+  calls: ToolCall[]
 ): { tools: ToolSet; system: string } {
   const systemWith = (instructions: string | undefined) =>
     [EVAL_SYSTEM_PROMPT, WITH_SERVER_INSTRUCTIONS && instructions].filter(Boolean).join("\n\n");
@@ -211,7 +210,7 @@ export async function runAgent(options: {
   abortSignal?: AbortSignal;
 }): Promise<AgentRun> {
   const { model, messages, mode = "mocked", session, abortSignal } = options;
-  const calls: RecordedToolCall[] = [];
+  const calls: ToolCall[] = [];
 
   const setup = agentSetup(mode, session, calls);
   const tools = setup.tools;

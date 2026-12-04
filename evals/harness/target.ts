@@ -156,11 +156,9 @@ export const artefactPath = (
   join(dir, target.label ? `${stem}.${target.label}.${extension}` : `${stem}.${extension}`);
 
 /**
- * Guard for suites that cannot run in-process against another checkout.
- *
- * Returning the mode rather than a boolean keeps the decision in one place: a
- * baseline is always `stdio`, and asking for a baseline without the transport is
- * a mistake worth naming rather than quietly correcting.
+ * Guard for suites that cannot run in-process against another checkout: a
+ * baseline without `EVAL_TRANSPORT=stdio` throws, naming the mistake rather than
+ * quietly correcting it.
  */
 export const assertTransportForTarget = (
   stdio: boolean = IS_STDIO,

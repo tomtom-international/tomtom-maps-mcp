@@ -33,6 +33,8 @@ export const toolCallSchema = z.object({
   name: z.string(),
   input: z.unknown().optional(),
   output: z.unknown().optional(),
+  // The tool threw or its input failed validation, so `output` holds the error, not data.
+  isError: z.boolean().optional(),
 });
 export type ToolCall = z.infer<typeof toolCallSchema>;
 

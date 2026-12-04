@@ -21,8 +21,7 @@
  * - **Where the facts came from first**, in a call that sees no rubric, reference or task name:
  *   each fact the answer states, its kind, and whether a tool call shows it. The judge does not
  *   pick the form's answer; `whereFrom` works it out from the facts, so the same facts give the
- *   same answer on every repeat. With the rubric in view, the judge marked answers the rubric
- *   fails as made up.
+ *   same answer on every repeat, and a rubric the answer fails cannot make a fact look made up.
  * - **The rest of the form second**, in one call given those facts and that answer. The outcome
  *   comes first, after the rubric part by part, so nothing asked after it can steer it; then per
  *   tool call what it asked for, what the answer uses of it and whether an earlier call returned
@@ -44,11 +43,14 @@ import {
   judgeFields,
   type Labels,
   labelsSchema,
+  MISSING_TOOL_CHARACTERS,
+  MOST_UNSUPPORTED_PARTS,
   REFUSALS,
   REVIEW_FORM,
   ReviewError,
   type ScoredLabels,
   scoredLabelsSchema,
+  UNSUPPORTED_PART_CHARACTERS,
 } from "./reviews";
 import type { RunContext } from "./runs";
 
@@ -138,8 +140,8 @@ const FORM = [
   `toolCalls: ${toolCalls.question} ${toolCalls.hint} ${options(toolCalls.options)} Each entry ` +
     "of calls answers it for its call, as verdict.",
   `missingCall: ${missingCall.question} ${missingCall.hint} ${options(missingCall.options)} With ` +
-    '"yes", missingTool names it, with what it should ask, in one short line of at most 200 ' +
-    "characters; otherwise it is empty.",
+    `"yes", missingTool names it, with what it should ask, in one short line of at most ` +
+    `${MISSING_TOOL_CHARACTERS} characters; otherwise it is empty.`,
   `toolFailure, asked only when a tool call failed: ${toolFailure.question} ` +
     options(toolFailure.options),
   `wentWrong, asked only when the outcome is ${quoted(wentWrong.askedWhen)}, and empty ` +
@@ -233,14 +235,15 @@ const formSchemaFor = (anyFailed: boolean): z.ZodType<Asked> =>
   anyFailed ? formSchema : formSchema.omit({ failure: true, toolFailure: true });
 
 /**
- * Identifies the form judge's instructions and the shape of its answers. Verdicts compared across
- * runs are only comparable under the same one.
+ * Identifies the form judge's instructions, the prompts built around them and the shape of its
+ * answers. Verdicts compared across runs are only comparable under the same one.
  */
 export const FORM_JUDGE_VERSION = createHash("sha256")
   .update(FACTS_INSTRUCTIONS)
   .update(JSON.stringify(z.toJSONSchema(factsSchema)))
   .update(INSTRUCTIONS)
   .update(JSON.stringify(z.toJSONSchema(formSchema)))
+  .update([systemFor, promptFor, formSoFar, retryPrompt].map(String).join("\n"))
   .digest("hex")
   .slice(0, 12);
 
@@ -313,9 +316,6 @@ function promptFor(
   ].join("\n\n");
 }
 
-/** The most unsupported parts the form takes. */
-const MOST_PARTS = 50;
-
 type WhereFrom = Pick<ScoredLabels, "fromTools" | "unsupportedParts">;
 
 const whereFromSchema = scoredLabelsSchema.pick({ fromTools: true, unsupportedParts: true });
@@ -336,7 +336,9 @@ export function whereFrom(facts: Facts): WhereFrom {
         : unsupported.length === data.length
           ? "no"
           : "partly",
-    unsupportedParts: unsupported.slice(0, MOST_PARTS).map(({ fact }) => fact.trim().slice(0, 500)),
+    unsupportedParts: unsupported
+      .slice(0, MOST_UNSUPPORTED_PARTS)
+      .map(({ fact }) => fact.trim().slice(0, UNSUPPORTED_PART_CHARACTERS)),
   });
   if (!parsed.success) throw new ReviewError(issuesOf(parsed.error));
   return parsed.data;
@@ -378,13 +380,19 @@ const labelOf = (choices: readonly { value: string; label: string }[], value: st
   `"${value}" (${choices.find((choice) => choice.value === value)?.label ?? value})`;
 
 /** The first call's facts and the answer worked out from them, as the second call reads them. */
-const formSoFar = (facts: Facts, where: WhereFrom): string =>
-  [
+function formSoFar(facts: Facts, where: WhereFrom): string {
+  return [
     "THE FORM SO FAR:",
     `facts: ${listed(facts)}`,
     `fromTools: ${labelOf(fromTools.options, where.fromTools)}`,
     ...where.unsupportedParts.map((part) => `unsupportedParts: ${part}`),
   ].join("\n");
+}
+
+/** The prompt again, with the rules of the form the last answer broke. */
+function retryPrompt(prompt: string, broken: string): string {
+  return `${prompt}\n\nYOUR LAST FORM BROKE THESE RULES OF THE FORM: ${broken} Fill it in again.`;
+}
 
 /**
  * Asks `model` for a form, and fills it in again, the broken rules named, when `read` finds it
@@ -403,12 +411,12 @@ async function fillIn<Answers, Result>(
       model,
       schema: request.schema,
       system: request.system,
-      prompt: broken
-        ? `${request.prompt}\n\nYOUR LAST FORM BROKE THESE RULES OF THE FORM: ${broken} Fill it in again.`
-        : request.prompt,
+      prompt: broken ? retryPrompt(request.prompt, broken) : request.prompt,
       temperature: EVAL_TEMPERATURE,
       providerOptions: STRICT_SCHEMA,
       abortSignal,
+    }).catch((error: unknown) => {
+      throw new JudgeFailure(error, tokens);
     });
     tokens += totalTokens({
       inputTokens: usage.inputTokens ?? 0,
@@ -417,11 +425,28 @@ async function fillIn<Answers, Result>(
     try {
       return { result: read(object), answers: object, tokens };
     } catch (error) {
-      if (!(error instanceof ReviewError) || attempt >= ATTEMPTS) throw error;
+      if (!(error instanceof ReviewError) || attempt >= ATTEMPTS) {
+        throw new JudgeFailure(error, tokens);
+      }
       broken = error.message;
     }
   }
 }
+
+/** A judgement that failed, with the tokens it spent before it did. */
+export class JudgeFailure extends Error {
+  constructor(
+    cause: unknown,
+    readonly judgeTokens: number
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.name = "JudgeFailure";
+  }
+}
+
+/** The tokens a failed judgement spent; 0 for an error that is not a `JudgeFailure`. */
+export const judgeTokensOf = (error: unknown): number =>
+  error instanceof JudgeFailure ? error.judgeTokens : 0;
 
 /**
  * Fills in the review form about one transcript: where its facts came from, then the rest of the
@@ -454,7 +479,10 @@ export async function judgeForm(
     },
     (answers) => labelsFrom(answers, checked.result, input.toolViews),
     abortSignal
-  );
+  ).catch((error: unknown) => {
+    const cause = error instanceof JudgeFailure ? error.cause : error;
+    throw new JudgeFailure(cause, checked.tokens + judgeTokensOf(error));
+  });
   return {
     labels: form.result,
     reason: reasonOf(form.answers.rubricCheck, facts),

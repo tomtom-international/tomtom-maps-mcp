@@ -26,9 +26,16 @@ import {
   type LabeledTask,
   loadLabeledTasks,
   reviewerAgreement,
+  withoutOutages,
 } from "./agreement";
 import { computeMetrics, finalLabels, labeledAnswer, type Metrics } from "./metrics";
-import { formatAgreement, madeUpFactsList, metricsTable, table } from "./metrics-format";
+import {
+  formatAgreement,
+  KAPPA_SCALE,
+  madeUpFactsList,
+  metricsTable,
+  table,
+} from "./metrics-format";
 
 const REPORT = path.resolve(import.meta.dirname, "../golden/metrics.md");
 
@@ -46,7 +53,7 @@ const columns = [
 ];
 
 const reviewed = reviewerAgreement(tasks).overall;
-const judged = judgeAgreement(tasks);
+const judged = judgeAgreement(withoutOutages(tasks));
 const AGREEMENT_ROWS: readonly [string, string, string][] = [
   [
     "Pass or fail",
@@ -77,8 +84,7 @@ fs.writeFileSync(
     "# Golden set: metrics",
     `Generated ${new Date().toISOString()} by \`pnpm evals:review:metrics\`, from the final labels ` +
       "(see `evals/review/metrics.ts` for how each tool-call metric counts).",
-    `Judge fields compared: ${JUDGED_QUESTIONS.join(", ")}. κ: below 0.40 poor, 0.40–0.60 moderate, ` +
-      "0.60–0.80 substantial, above 0.80 almost perfect.",
+    `Judge fields compared: ${JUDGED_QUESTIONS.join(", ")}. ${KAPPA_SCALE}`,
     summary,
     "## Made-up facts",
     madeUpFactsList(columns[0].metrics),

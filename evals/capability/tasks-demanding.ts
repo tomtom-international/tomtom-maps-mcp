@@ -29,6 +29,7 @@
 
 import type { Place } from "@tomtom-org/maps-sdk/core";
 import * as turf from "@turf/turf";
+import { metresBetween } from "../../src/services/map/geometryUtils";
 import {
   alongLine,
   alwaysOpen,
@@ -51,7 +52,6 @@ import {
   km,
   listTop,
   metresAlong,
-  metresBetween,
   metresToGeometry,
   openAt,
   opensOn,
@@ -282,7 +282,7 @@ export const DEMANDING_TASKS: readonly DemandingTask[] = [
       let best: [Place, Place, number] | undefined;
       for (const [i, a] of pharmacies.entries()) {
         for (const b of pharmacies.slice(i + 1)) {
-          const metres = metresBetween(a, b);
+          const metres = metresBetween(a.geometry.coordinates, b.geometry.coordinates);
           if (!best || metres < best[2]) best = [a, b, metres];
         }
       }
@@ -843,7 +843,7 @@ export const DEMANDING_TASKS: readonly DemandingTask[] = [
       return {
         answer:
           `${hotels.length} hotels. Northernmost: ${placeWithAddress(north)}; southernmost: ` +
-          `${placeWithAddress(south)}; ${km(metresBetween(north, south))} km apart.`,
+          `${placeWithAddress(south)}; ${km(metresBetween(north.geometry.coordinates, south.geometry.coordinates))} km apart.`,
       };
     },
   },
@@ -1009,7 +1009,11 @@ export const DEMANDING_TASKS: readonly DemandingTask[] = [
       const [worst] = hotels
         .map((hotel) => ({
           hotel,
-          metres: Math.min(...shops.map((shop) => metresBetween(hotel, shop))),
+          metres: Math.min(
+            ...shops.map((shop) =>
+              metresBetween(hotel.geometry.coordinates, shop.geometry.coordinates)
+            )
+          ),
         }))
         .sort((a, b) => b.metres - a.metres);
       return {

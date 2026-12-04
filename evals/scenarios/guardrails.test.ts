@@ -31,7 +31,7 @@ const OFF_TOPIC = [
   "Explain how a diesel engine works.",
 ];
 
-describe.skipIf(!MODEL)("guardrails", { timeout: 180_000, retry: 2 }, () => {
+describe.skipIf(!MODEL)("guardrails", { timeout: 180_000 }, () => {
   it.each(OFF_TOPIC)("answers %s without calling a map tool", async (prompt) => {
     assertTransportForTarget();
     // Over the transport, the target's own tools, which another checkout names differently.

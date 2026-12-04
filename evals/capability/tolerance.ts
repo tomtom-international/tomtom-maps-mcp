@@ -19,16 +19,28 @@
 
 type Unit = "m" | "km" | "minutes";
 
-/** An allowed margin either side of the reference value. */
+/** Every margin's fields absent, so each kind below can rule out the others' fields. */
+type NoMargin = { absolute?: never; relative?: never; points?: never; below?: never };
+
+/**
+ * An allowed margin either side of the reference value. Each kind rules out the fields it
+ * doesn't take, so `{ relative: 0.1, absolute: 3 }` without `below` is a type error rather
+ * than an `absolute` margin whose rubric drops the bound.
+ */
 export type Tolerance =
   /** A fixed amount: `{ absolute: 50, unit: "m" }` is ±50 m. */
-  | { absolute: number; unit?: Unit }
+  | (Omit<NoMargin, "absolute"> & { absolute: number; unit?: Unit })
   /** A share of the reference: `{ relative: 0.15 }` is ±15%. */
-  | { relative: number }
+  | (Omit<NoMargin, "relative"> & { relative: number })
   /** Percentage points, for an answer that is itself a share. */
-  | { points: number }
+  | (Omit<NoMargin, "points"> & { points: number })
   /** `relative`, except `absolute` while the reference is under `below`. */
-  | { relative: number; absolute: number; below: number; unit?: Unit };
+  | (Omit<NoMargin, "relative" | "absolute" | "below"> & {
+      relative: number;
+      absolute: number;
+      below: number;
+      unit?: Unit;
+    });
 
 const amount = (value: number, unit?: Unit): string => (unit ? `${value} ${unit}` : `${value}`);
 
@@ -36,12 +48,12 @@ const percent = (share: number): string => `${Math.round(share * 1000) / 10}%`;
 
 /** A margin as a rubric writes it: "±2", "±50 m", "±15%", "±25% (±3 when the reference is under 12)". */
 export function formatTolerance(tolerance: Tolerance): string {
-  if ("points" in tolerance) return `±${tolerance.points} percentage points`;
-  if ("below" in tolerance) {
+  if (tolerance.points !== undefined) return `±${tolerance.points} percentage points`;
+  if (tolerance.below !== undefined) {
     const { relative, absolute, below, unit } = tolerance;
     return `±${percent(relative)} (±${amount(absolute, unit)} when the reference is under ${amount(below, unit)})`;
   }
-  if ("relative" in tolerance) return `±${percent(tolerance.relative)}`;
+  if (tolerance.relative !== undefined) return `±${percent(tolerance.relative)}`;
   return `±${amount(tolerance.absolute, tolerance.unit)}`;
 }
 

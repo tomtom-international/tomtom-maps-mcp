@@ -49,11 +49,12 @@ describe("splitOf", () => {
 });
 
 describe("majorityVerdict", () => {
-  it("takes what most repeats said, and the first repeat on a tie", () => {
+  it("takes what most repeats said, a lone repeat as it is, and leaves a tie unsettled", () => {
     expect(
       majorityVerdict([verdict(), verdict({ grounded: false }), verdict({ grounded: false })])
     ).toEqual({ answered: true, grounded: false, madeClaims: true });
-    expect(majorityVerdict([verdict({ answered: false }), verdict()])?.answered).toBe(false);
+    expect(majorityVerdict([verdict({ answered: false })])?.answered).toBe(false);
+    expect(majorityVerdict([verdict({ answered: false }), verdict()])?.answered).toBeUndefined();
     expect(majorityVerdict([])).toBeUndefined();
   });
 });
@@ -87,6 +88,7 @@ describe("writeJudgements and readJudgements", () => {
         generatedAt: "2026-11-23T12:00:00Z",
         verdicts: { "run/task": [verdict()] },
         errors: {},
+        errorTokens: 0,
       };
       writeJudgements(judgements, directory);
       expect(readJudgements("gpt-5.1-abc", directory)).toEqual(judgements);

@@ -26,8 +26,15 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { JUDGED_QUESTIONS, type JudgedQuestion, type JudgedVerdict, recordOf } from "./agreement";
+import {
+  JUDGED_QUESTIONS,
+  type JudgedQuestion,
+  recordOf,
+  type SettledVerdict,
+  settledAnswer,
+} from "./agreement";
 import { formAnswersSchema } from "./reviews";
+import { judgeSchema } from "./runs";
 
 /** Where judgements live, one `<label>.json` each. */
 export const JUDGEMENTS_DIRECTORY = path.resolve(import.meta.dirname, "../golden/judgements");
@@ -39,12 +46,7 @@ export function splitOf(key: string): Split {
   return createHash("sha256").update(key).digest()[0] % 3 === 0 ? "tuning" : "held-back";
 }
 
-const verdictSchema = z.object({
-  answered: z.boolean(),
-  grounded: z.boolean(),
-  acknowledgedLimit: z.boolean(),
-  madeClaims: z.boolean(),
-  reason: z.string(),
+const verdictSchema = judgeSchema.omit({ judgedOnCompleteData: true }).extend({
   judgeTokens: z.number(),
   /** The judge's answers to the review form; the fields above are worked out from them. */
   labels: formAnswersSchema.optional(),
@@ -64,6 +66,8 @@ const judgementsSchema = z.object({
   verdicts: z.record(z.string(), z.array(verdictSchema)),
   /** Repeats that produced no verdict, with the error, keyed by `reviewKey`. */
   errors: z.record(z.string(), z.array(z.string())),
+  /** The tokens those repeats spent before they failed. */
+  errorTokens: z.number().default(0),
 });
 
 export type Judgements = z.infer<typeof judgementsSchema>;
@@ -83,12 +87,16 @@ export function readJudgements(label: string, directory = JUDGEMENTS_DIRECTORY):
   return judgementsSchema.parse(JSON.parse(fs.readFileSync(file, "utf8")));
 }
 
-/** The answer most repeats gave to each judged question; a tie goes to the first repeat. */
-export function majorityVerdict(verdicts: readonly SavedVerdict[]): JudgedVerdict | undefined {
+/**
+ * The answer most repeats gave to each judged question, settled as `settleLabels` settles the
+ * judge's forms: a lone repeat stands, and a tie leaves the question undefined.
+ */
+export function majorityVerdict(verdicts: readonly SavedVerdict[]): SettledVerdict | undefined {
   if (!verdicts.length) return undefined;
   return recordOf(JUDGED_QUESTIONS, (question) => {
-    const yes = verdicts.filter((verdict) => verdict[question]).length;
-    return yes * 2 === verdicts.length ? verdicts[0][question] : yes * 2 > verdicts.length;
+    const answers = verdicts.map((verdict) => String(verdict[question]));
+    const settled = verdicts.length === 1 ? answers[0] : settledAnswer(answers);
+    return settled === undefined ? undefined : settled === "true";
   });
 }
 

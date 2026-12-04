@@ -15,8 +15,8 @@
  *
  * Unit tests for the scenario assertions. No model, no credentials — the
  * assertions are pure functions over an `AgentRun`, so a hand-built run exercises
- * them completely. Worth having: these are what decide whether a phase-4 eval
- * passes, and an assertion that silently always passes is worse than no assertion.
+ * them completely. These decide whether a scenario passes, and an assertion that
+ * silently always passes is worse than no assertion.
  */
 
 import { describe, expect, it } from "vitest";
@@ -49,9 +49,13 @@ const call = (name: string, input: unknown = {}): ToolCall => ({
 
 describe("expectToolCalledWith", () => {
   it("passes when the arguments match", () => {
-    const r = run(call("tomtom-discover-places", { query: "pizza", limit: 10 }));
+    const recorded = run(call("tomtom-discover-places", { query: "pizza", limit: 10 }));
     expect(
-      expectToolCalledWith(r, "tomtom-discover-places", (i: { limit: number }) => i.limit === 10)
+      expectToolCalledWith(
+        recorded,
+        "tomtom-discover-places",
+        (input: { limit: number }) => input.limit === 10
+      )
     ).toBeUndefined();
   });
 
@@ -66,28 +70,28 @@ describe("expectToolCalledWith", () => {
 
   it("passes when ANY call matches, not only the first", () => {
     // An agent may search several times; one correct call is correct routing.
-    const r = run(
+    const recorded = run(
       call("tomtom-discover-places", { query: "restaurants" }),
       call("tomtom-discover-places", { poiCategories: ["ITALIAN_RESTAURANT"] })
     );
     expect(
       expectToolCalledWith(
-        r,
+        recorded,
         "tomtom-discover-places",
-        (i: { poiCategories?: string[] }) => !!i.poiCategories?.length
+        (input: { poiCategories?: string[] }) => !!input.poiCategories?.length
       )
     ).toBeUndefined();
   });
 
   it("reports the actual arguments of every non-matching call", () => {
-    const r = run(
+    const recorded = run(
       call("tomtom-discover-places", { query: "restaurants" }),
       call("tomtom-discover-places", { query: "cafes" })
     );
     const problem = expectToolCalledWith(
-      r,
+      recorded,
       "tomtom-discover-places",
-      (i: { poiCategories?: string[] }) => !!i.poiCategories?.length
+      (input: { poiCategories?: string[] }) => !!input.poiCategories?.length
     );
     expect(problem).toContain("called 2 time(s)");
     // Without the real arguments in the message, a failure is undebuggable.
@@ -127,9 +131,9 @@ describe("expectToolCalledWith", () => {
   // The phase-4 failure mode this assertion exists for: the right tool, called
   // with the search SUBJECT in the region slot.
   it("distinguishes subject-in-where from region-in-where", () => {
-    const isWellFormed = (i: { poiCategories?: string[]; where?: { queries?: string[] } }) => {
-      if (!i.poiCategories?.length) return "search subject missing from poiCategories";
-      if (i.where?.queries?.[0] !== "Amsterdam") return "region missing from where.queries";
+    const isWellFormed = (input: { poiCategories?: string[]; where?: { queries?: string[] } }) => {
+      if (!input.poiCategories?.length) return "search subject missing from poiCategories";
+      if (input.where?.queries?.[0] !== "Amsterdam") return "region missing from where.queries";
       return true;
     };
 
@@ -158,7 +162,7 @@ describe("expectEveryToolCallWith", () => {
       call("tomtom-discover-places", { limit: 10 }),
       call("tomtom-discover-places", { limit: 500 })
     );
-    const capped = (i: { limit: number }) => i.limit <= 100;
+    const capped = (input: { limit: number }) => input.limit <= 100;
 
     expect(expectEveryToolCallWith(ok, "tomtom-discover-places", capped)).toBeUndefined();
     expect(expectEveryToolCallWith(bad, "tomtom-discover-places", capped)).toContain("call [1]");
@@ -207,30 +211,29 @@ describe("expectToolCallsTogether", () => {
   });
 });
 
-// Guards for the pre-existing assertions — they had no unit tests, and
-// `expectToolCalledInOrder` in particular has index arithmetic worth pinning.
-describe("existing assertions", () => {
-  const r = run(call("a"), call("b"), call("a"));
+// `expectToolCalledInOrder` has index arithmetic worth pinning.
+describe("tool-call assertions", () => {
+  const recorded = run(call("a"), call("b"), call("a"));
 
   it("expectAnyToolCalled is an OR", () => {
-    expect(expectAnyToolCalled(r, "z", "b")).toBeUndefined();
-    expect(expectAnyToolCalled(r, "z")).toContain("Expected one of");
+    expect(expectAnyToolCalled(recorded, "z", "b")).toBeUndefined();
+    expect(expectAnyToolCalled(recorded, "z")).toContain("Expected one of");
   });
 
   it("expectNoneOfToolsCalled names the offender", () => {
-    expect(expectNoneOfToolsCalled(r, "z")).toBeUndefined();
-    expect(expectNoneOfToolsCalled(r, "z", "b")).toContain("Tool b was called");
+    expect(expectNoneOfToolsCalled(recorded, "z")).toBeUndefined();
+    expect(expectNoneOfToolsCalled(recorded, "z", "b")).toContain("Tool b was called");
   });
 
   it("expectToolCalledInOrder requires strictly increasing positions", () => {
-    expect(expectToolCalledInOrder(r, "a", "b")).toBeUndefined();
-    expect(expectToolCalledInOrder(r, "a", "b", "a")).toBeUndefined();
-    expect(expectToolCalledInOrder(r, "b", "b")).toContain("not called after position");
+    expect(expectToolCalledInOrder(recorded, "a", "b")).toBeUndefined();
+    expect(expectToolCalledInOrder(recorded, "a", "b", "a")).toBeUndefined();
+    expect(expectToolCalledInOrder(recorded, "b", "b")).toContain("not called after position");
   });
 
   it("expectToolCallCount is exact", () => {
-    expect(expectToolCallCount(r, "a", 2)).toBeUndefined();
-    expect(expectToolCallCount(r, "a", 1)).toContain("called 2");
+    expect(expectToolCallCount(recorded, "a", 2)).toBeUndefined();
+    expect(expectToolCallCount(recorded, "a", 1)).toContain("called 2");
   });
 });
 

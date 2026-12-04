@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { REPO_ROOT } from "./harness/target";
-import { manifestOf, planSweep, staleBaselineWarnings } from "./sweep";
+import { manifestOf, planSweep, runSuite, staleBaselineWarnings } from "./sweep";
 
 const AZURE = { AZURE_RESOURCE_NAME: "resource", AZURE_API_KEY: "key" };
 
@@ -171,5 +171,52 @@ describe("staleBaselineWarnings", () => {
     expect(staleBaselineWarnings("1111111aaaa", "1111111aaaa")).toEqual([]);
     expect(staleBaselineWarnings(undefined, "1111111aaaa")).toEqual([]);
     expect(staleBaselineWarnings("1111111aaaa", undefined)).toEqual([]);
+  });
+});
+
+describe("runSuite", () => {
+  const target = { label: "pr" };
+  let written = 0;
+  /** A run that writes `report` to `artefact`, each write a second after the last, and exits 0. */
+  const writing =
+    (artefact: string, ...reports: object[]) =>
+    (): number | null => {
+      const report = reports.shift();
+      if (report) {
+        writeFileSync(artefact, JSON.stringify(report));
+        written += 1;
+        utimesSync(artefact, written, written);
+      }
+      return 0;
+    };
+  const artefactIn = (name: string) => join(scratch, `${name}.json`);
+
+  it("records a run that rewrote its artefact and measured every task", () => {
+    const artefact = artefactIn("measured");
+    const outcome = runSuite(target, "capability", artefact, writing(artefact, { summary: {} }));
+    expect(outcome).toEqual({ recorded: true, status: 0 });
+  });
+
+  it("runs once more after a run that rewrote nothing, and gives up after the second", () => {
+    const artefact = artefactIn("unwritten");
+    expect(runSuite(target, "scenarios", artefact, writing(artefact))).toMatchObject({
+      recorded: false,
+      reason: expect.stringMatching(/without rewriting .*, twice$/),
+    });
+  });
+
+  it("runs once more after tasks were left not measured, and records the repeat", () => {
+    const artefact = artefactIn("unmeasured");
+    const runs = writing(artefact, { summary: { notMeasured: 2 } }, { summary: {} });
+    expect(runSuite(target, "capability", artefact, runs)).toEqual({ recorded: true, status: 0 });
+  });
+
+  it("stops on a spent budget rather than spending it again", () => {
+    const artefact = artefactIn("spent");
+    const runs = writing(artefact, { summary: {}, budget: { unrun: ["a", "b"] } }, { summary: {} });
+    expect(runSuite(target, "capability", artefact, runs)).toMatchObject({
+      recorded: false,
+      reason: expect.stringContaining("EVAL_MAX_TOKENS budget with 2 task(s) unrun"),
+    });
   });
 });

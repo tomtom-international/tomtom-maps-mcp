@@ -109,12 +109,16 @@ export const liveSeed = (
       return priorTurn(request, [call], summary);
     }
 
-    const tools = session.buildTools([]);
+    const calls: Parameters<typeof session.buildTools>[0] = [];
+    const tools = session.buildTools(calls);
     try {
       const output = await tools[call.tool].execute?.(call.input, {
         toolCallId: `seed-live-${call.tool}`,
         messages: [],
       });
+      // A server error comes back as a result, not an exception: staging it
+      // would send the agent off to retry, which the canned output avoids.
+      if (calls[0]?.isError) return priorTurn(request, [call], summary);
       return priorTurn(request, [{ ...call, output }], summary);
     } catch {
       // A seed that cannot run must not fail the scenario it is only staging.

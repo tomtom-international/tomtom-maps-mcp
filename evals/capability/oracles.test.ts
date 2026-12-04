@@ -17,13 +17,14 @@
 import type { Moment, OpeningHours, Place } from "@tomtom-org/maps-sdk/core";
 import type { LineString, Polygon, Position } from "geojson";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { searchInAreas } from "../../src/services/search/searchService";
+import { fuzzySearch, searchInAreas } from "../../src/services/search/searchService";
 import {
   alongLine,
   brandsOf,
   brandTally,
   byDistanceFrom,
   categoryOf,
+  comingWeekday,
   firstVertex,
   groupedWithin,
   h3Cells,
@@ -33,8 +34,11 @@ import {
   listedBrand,
   listTop,
   metresFromLine,
+  metresToGeometry,
   openAt,
   opensOn,
+  placesAlongLine,
+  placesAround,
   placesAroundEach,
   placesIn,
   secondsToVertex,
@@ -172,6 +176,136 @@ describe("placesIn", () => {
     const places = await placesIn(["cafe"], [square(0)], { upToLimit: true });
     expect(places).toHaveLength(100);
     expect(search).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("placesAround", () => {
+  const search = vi.mocked(fuzzySearch);
+  const answerWith = (count: number) =>
+    search.mockImplementation(
+      async () =>
+        ({
+          type: "FeatureCollection",
+          features: Array.from({ length: count }, (_, index) => place(`p${index}`)),
+        }) as Awaited<ReturnType<typeof fuzzySearch>>
+    );
+  afterEach(() => search.mockReset());
+
+  it("searches the categories around the point, with the power filter when given", async () => {
+    answerWith(3);
+    const found = await placesAround(["cafe"], [4.9, 52.37], 500, { limit: 10, minPowerKW: 50 });
+    expect(found.map(({ id }) => id)).toEqual(["p0", "p1", "p2"]);
+    expect(search).toHaveBeenCalledWith("", {
+      poiCategories: ["cafe"],
+      position: [4.9, 52.37],
+      radius: 500,
+      limit: 10,
+      minPowerKW: 50,
+    });
+  });
+
+  it("throws on a full page, since the reference would be capped", async () => {
+    answerWith(10);
+    await expect(placesAround(["cafe"], [4.9, 52.37], 500, { limit: 10 })).rejects.toThrow(
+      /full page/
+    );
+  });
+
+  it("takes a full page as the answer when the question asks for at most that many", async () => {
+    answerWith(10);
+    const found = await placesAround(["cafe"], [4.9, 52.37], 500, { limit: 10, upToLimit: true });
+    expect(found).toHaveLength(10);
+  });
+});
+
+describe("placesAlongLine", () => {
+  const search = vi.mocked(searchInAreas);
+  afterEach(() => search.mockReset());
+
+  it("searches a rectangle per 2 km piece and keeps the places within the corridor", async () => {
+    // About 2.7 km due east, so two pieces.
+    const line: LineString = {
+      type: "LineString",
+      coordinates: [
+        [4.9, 52.37],
+        [4.94, 52.37],
+      ],
+    };
+    search.mockResolvedValue({
+      type: "FeatureCollection",
+      features: [place("on", {}, [4.92, 52.3701]), place("off", {}, [4.92, 52.372])],
+    } as Awaited<ReturnType<typeof searchInAreas>>);
+    const found = await placesAlongLine(["cafe"], line, 50);
+    expect(found.map(({ id }) => id)).toEqual(["on"]);
+    const [[, boxes]] = search.mock.calls;
+    expect(boxes).toHaveLength(2);
+    expect(boxes.every((box) => box.type === "Polygon" && box.coordinates[0].length === 5)).toBe(
+      true
+    );
+  });
+});
+
+describe("metresToGeometry", () => {
+  const point: Position = [4.9, 52.37];
+
+  it("measures to a point, a line, the nearest of several lines, and an area's centre", () => {
+    expect(
+      metresToGeometry(point, { type: "Point", coordinates: eastBy("p", 300).geometry.coordinates })
+    ).toBeCloseTo(300, -1);
+    const line = {
+      type: "LineString" as const,
+      coordinates: [
+        [4.9, 52.371],
+        [4.91, 52.371],
+      ],
+    };
+    expect(metresToGeometry(point, line)).toBeCloseTo(111, -1);
+    expect(
+      metresToGeometry(point, {
+        type: "MultiLineString",
+        coordinates: [
+          line.coordinates,
+          [
+            [4.9, 52.38],
+            [4.91, 52.38],
+          ],
+        ],
+      })
+    ).toBeCloseTo(111, -1);
+    expect(metresToGeometry(point, square(0))).toBeGreaterThan(0);
+  });
+});
+
+describe("comingWeekday", () => {
+  it("is today when today is that day", () => {
+    // 12:00 on Saturday 7 November 2026 in Amsterdam.
+    const now = new Date(Date.UTC(2026, 10, 7, 11));
+    expect(comingWeekday("Sat", "Europe/Amsterdam", now)).toEqual({
+      year: 2026,
+      month: 11,
+      day: 7,
+    });
+    expect(comingWeekday("Fri", "Europe/Amsterdam", now)).toEqual({
+      year: 2026,
+      month: 11,
+      day: 13,
+    });
+  });
+
+  it("finds the Sunday after the Saturday the clocks go forward that night", () => {
+    // 23:30 on Saturday 28 March 2026 in Amsterdam, before summer time starts at 02:00.
+    const now = new Date(Date.UTC(2026, 2, 28, 22, 30));
+    expect(comingWeekday("Sun", "Europe/Amsterdam", now)).toEqual({
+      year: 2026,
+      month: 3,
+      day: 29,
+    });
+  });
+
+  it("counts from the date in the time zone, not in UTC", () => {
+    // 01:00 on Sunday 8 November 2026 in Tokyo is still Saturday in UTC.
+    const now = new Date(Date.UTC(2026, 10, 7, 16));
+    expect(comingWeekday("Sun", "Asia/Tokyo", now)).toEqual({ year: 2026, month: 11, day: 8 });
   });
 });
 

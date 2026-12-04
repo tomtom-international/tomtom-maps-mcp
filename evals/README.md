@@ -60,7 +60,7 @@ EVAL_COLLECT_ONLY=1                   # capability: run, judge and save for revi
 EVAL_SERVER_INSTRUCTIONS=0            # leave the server's initialize instructions out of the system prompt
 SCENARIOS_FULL=1                      # fan out over every registry examplePrompt
 EVAL_TRANSPORT=stdio                  # drive a real bin/tomtom-mcp.js instead of in-process tools
-EVAL_SERVER_ROOT=../tomtom-mcp-baseline   # score another checkout (implies stdio)
+EVAL_SERVER_ROOT=../tomtom-mcp-baseline   # score another checkout (needs EVAL_TRANSPORT=stdio)
 EVAL_LABEL=baseline                   # names this run's artefacts: report.<label>.json, runs.<label>.jsonl
 EVAL_SURFACE=consolidated             # the target's tool vocabulary: legacy | consolidated
 EVAL_STRINGIFY_ARGS=1                 # stdio: JSON-encode object arguments, as Claude's clients sometimes do
@@ -80,6 +80,7 @@ pnpm evals:baseline:setup             # ../tomtom-mcp-baseline at origin/main, f
 pnpm evals:run                        # baseline=../tomtom-mcp-baseline, current=., 3 capability runs each
 pnpm evals:run --repeats 1 --suites capability --models gpt-4.1 --judge anthropic
 pnpm evals:run --phases all --corpus demanding   # every checkout in phases.ts
+EVAL_BASELINE_REF=a9701549 EVAL_BASELINE_DIR=../tomtom-mcp-phase0 pnpm evals:baseline:setup   # phase 0
 EVAL_BASELINE_REF=v1.6.16 EVAL_BASELINE_DIR=../tomtom-mcp-v1.6.16 pnpm evals:baseline:setup
 pnpm evals:run --target v1.6.16=../tomtom-mcp-v1.6.16 --target current=.
 pnpm evals:run --target baseline=../tomtom-mcp-baseline --target current=. --reuse baseline=<sweep>

@@ -33,8 +33,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT_DIR = fileURLToPath(new URL("..", import.meta.url));
 
-const git = (args: string[]): string =>
-  execFileSync("git", args, { cwd: ROOT_DIR, encoding: "utf-8" }).trim();
+const git = (args: string[], cwd = ROOT_DIR): string =>
+  execFileSync("git", args, { cwd, encoding: "utf-8" }).trim();
 
 /** Fetches `main`, so the baseline is today's and not the one this clone last saw. */
 function fetchedMain(): string {
@@ -69,8 +69,19 @@ console.log(`baseline ref  ${REF} → ${resolved}`);
 console.log(`worktree      ${WORKTREE}\n`);
 
 if (fs.existsSync(WORKTREE)) {
+  // A directory inside another checkout would detach and rebuild that one, and a checkout
+  // keeps local edits to files both commits share, so build neither.
+  if (
+    fs.realpathSync(git(["rev-parse", "--show-toplevel"], WORKTREE)) !== fs.realpathSync(WORKTREE)
+  ) {
+    throw new Error(
+      `${WORKTREE} exists but is not a checkout of its own: remove it or name another.`
+    );
+  }
+  if (git(["status", "--porcelain", "--untracked-files=no"], WORKTREE)) {
+    throw new Error(`${WORKTREE} has uncommitted changes: commit, stash or discard them first.`);
+  }
   console.log("worktree exists — reusing it\n");
-  // Fails on uncommitted changes in the worktree rather than building something else.
   run("git", ["checkout", "--detach", resolved], WORKTREE);
 } else {
   run("git", ["worktree", "add", "--detach", WORKTREE, resolved], ROOT_DIR);

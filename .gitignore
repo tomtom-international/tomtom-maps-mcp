@@ -86,10 +86,6 @@ MCP_APPS_implementation_reference/
 evals/scenarios/runs*.jsonl
 evals/capability/report*.json
 evals/capability/runs/
-evals/capability/medians.md
-evals/comparison.md
-evals/phase-comparison.md
-evals/phase-results.json
 # Recorded answers, labels and reviewer files: private, kept out of this public repo.
 evals/golden/runs/
 evals/golden/reviews/

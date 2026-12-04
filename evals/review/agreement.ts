@@ -25,6 +25,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { outageIn } from "../capability/judge";
 import {
   comparedLabelsSchema,
   judgeFields,
@@ -41,7 +42,7 @@ import { type JudgeVerdict, listRuns, type RecordedRun, readRun, type Transcript
  * Where chosen labels live: `reviewKey` → the reviewer whose labels are final for that task, with
  * any answers decided over theirs.
  */
-export const SETTLED_FILE = path.resolve(import.meta.dirname, "../golden/settled.json");
+const SETTLED_FILE = path.resolve(import.meta.dirname, "../golden/settled.json");
 
 const choiceSchema = z.object({
   reviewer: z.string(),
@@ -56,7 +57,7 @@ const settledFileSchema = z.record(z.string(), choiceSchema);
 export type ChosenLabels = z.input<typeof settledFileSchema>;
 
 /** The questions compared, each read from a review's labels as one answer. */
-export const COMPARED_QUESTIONS = {
+const COMPARED_QUESTIONS = {
   outcome: (labels: Labels) => labels.outcome,
   answered: (labels: Labels) => String(judgeFields(labels).answered),
   grounded: (labels: Labels) => String(judgeFields(labels).grounded),
@@ -295,8 +296,18 @@ export function disputes(tasks: readonly LabeledTask[], reviewers: readonly stri
   });
 }
 
+/**
+ * The tasks a judge is scored on: an answer a TomTom outage cut short is not judged in a
+ * capability run (labeling-decisions.md, D6), so no report scores a judge on one.
+ */
+export const withoutOutages = (tasks: readonly LabeledTask[]): LabeledTask[] =>
+  tasks.filter((task) => !outageIn(task.transcript.toolCalls));
+
 /** A judge's answers to the judged questions. */
 export type JudgedVerdict = Pick<JudgeVerdict, JudgedQuestion>;
+
+/** A verdict settled over repeats: a question they tied on is undefined. */
+export type SettledVerdict = Record<JudgedQuestion, boolean | undefined>;
 
 /**
  * A judge's verdict on each judged question against the reviews and the settled answers: by
@@ -304,7 +315,7 @@ export type JudgedVerdict = Pick<JudgeVerdict, JudgedQuestion>;
  */
 export function judgeAgreement(
   tasks: readonly LabeledTask[],
-  verdictOf: (task: LabeledTask) => JudgedVerdict | undefined = (task) => task.transcript.judge
+  verdictOf: (task: LabeledTask) => SettledVerdict | undefined = (task) => task.transcript.judge
 ): Record<JudgedQuestion, JudgeComparison> {
   const judgedTasks = tasks.flatMap((task) => {
     const verdict = verdictOf(task);
@@ -314,6 +325,7 @@ export function judgeAgreement(
     const againstReviews: [string, string][] = [];
     const againstSettled: [string, string][] = [];
     for (const { task, verdict } of judgedTasks) {
+      if (verdict[question] === undefined) continue;
       const judged = String(verdict[question]);
       for (const answer of answersTo(task, question).slice(0, 2)) {
         againstReviews.push([answer, judged]);

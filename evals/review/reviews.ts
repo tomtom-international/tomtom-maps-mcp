@@ -100,6 +100,13 @@ const NOT_FROM_TOOLS = ["partly", "no"] as const;
 
 const text = (max: number) => z.string().trim().max(max).default("");
 
+/** The longest `missingTool`, in characters. */
+export const MISSING_TOOL_CHARACTERS = 200;
+
+/** The most unsupported parts a form takes, and the longest one, in characters. */
+export const MOST_UNSUPPORTED_PARTS = 50;
+export const UNSUPPORTED_PART_CHARACTERS = 500;
+
 export const labelsSchema = z.object({
   outcome: OUTCOME.schema,
   /** What the rubric should say; required with `expected-answer-wrong`. */
@@ -107,10 +114,13 @@ export const labelsSchema = z.object({
   /** One verdict per tool call, in call order. */
   toolCalls: z.array(TOOL_CALL.schema).max(100),
   missingCall: MISSING_CALL.schema,
-  missingTool: text(200),
+  missingTool: text(MISSING_TOOL_CHARACTERS),
   fromTools: FROM_TOOLS.schema,
   /** The parts of the answer no tool result supports, as quoted from it. */
-  unsupportedParts: z.array(z.string().trim().min(1).max(500)).max(50).default([]),
+  unsupportedParts: z
+    .array(z.string().trim().min(1).max(UNSUPPORTED_PART_CHARACTERS))
+    .max(MOST_UNSUPPORTED_PARTS)
+    .default([]),
   /** Asked only when the outcome is not correct. */
   wentWrong: z.array(WENT_WRONG.schema).max(WENT_WRONG.options.length).default([]),
   misled: MISLED.schema,
@@ -345,15 +355,19 @@ export function saveReview(
 
   const input = reviewInputSchema.parse(submitted);
   checkLabels(input.labels, transcript);
+  const saved = readReviews(reviewer, directory);
+  const hash = answerHash(transcript.answer);
+  const earlier = saved[reviewKey(run.id, taskId)];
   const review: Review = {
     ...input,
     formVersion: FORM_VERSION,
     runId: run.id,
     taskId,
-    answerHash: answerHash(transcript.answer),
-    reviewedAt: now.toISOString(),
+    answerHash: hash,
+    // The first save's time, so an edit after a tiebreak keeps this review among the first two.
+    reviewedAt: earlier?.answerHash === hash ? earlier.reviewedAt : now.toISOString(),
   };
-  const reviews = { ...readReviews(reviewer, directory), [reviewKey(run.id, taskId)]: review };
+  const reviews = { ...saved, [reviewKey(run.id, taskId)]: review };
 
   fs.mkdirSync(directory, { recursive: true });
   const file = reviewerFile(reviewer, directory);

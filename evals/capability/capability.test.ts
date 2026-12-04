@@ -57,7 +57,7 @@ import {
   relativeRoot,
   TARGET,
 } from "../harness/target";
-import { type FormVerdict, judgeForm, verdictOf } from "../review/form-judge";
+import { type FormVerdict, judgeForm, judgeTokensOf, verdictOf } from "../review/form-judge";
 import { type Metrics, metricsOfResults } from "../review/metrics";
 import { metricsTable } from "../review/metrics-format";
 import { questionsAnswered } from "../review/reviews";
@@ -72,6 +72,7 @@ import {
   type TaskResult,
 } from "./judge";
 import type { Reference } from "./oracles";
+import { maxTokensOf, selectTasks } from "./task-filter";
 import { CAPABILITY_TASKS, type CapabilityTask, CORPORA, type Corpus, isCorpus } from "./tasks";
 import { DEMANDING_TASKS, type DemandingTask } from "./tasks-demanding";
 import { GOLDEN_TASKS } from "./tasks-golden";
@@ -135,19 +136,7 @@ if (MODEL && HAS_TOMTOM_KEY && !JUDGE_MODEL) {
  */
 const TASK_PATTERNS = envList("EVAL_TASK_IDS");
 
-const matchesTask = (pattern: string, id: string): boolean =>
-  pattern.endsWith("*") ? id.startsWith(pattern.slice(0, -1)) : id === pattern;
-
-const TASKS = TASK_PATTERNS.length
-  ? CORPUS_TASKS.filter((task) => TASK_PATTERNS.some((pattern) => matchesTask(pattern, task.id)))
-  : CORPUS_TASKS;
-
-const unmatched = TASK_PATTERNS.filter(
-  (pattern) => !CORPUS_TASKS.some((task) => matchesTask(pattern, task.id))
-);
-if (unmatched.length) {
-  throw new Error(`EVAL_TASK_IDS matches no ${CORPUS} task: ${unmatched.join(", ")}`);
-}
+const TASKS = selectTasks(CORPUS_TASKS, TASK_PATTERNS, CORPUS);
 
 const IS_SUBSET = TASKS.length < CORPUS_TASKS.length;
 
@@ -156,13 +145,7 @@ const IS_SUBSET = TASKS.length < CORPUS_TASKS.length;
  * Checked before each task, so the task that crosses it still finishes and the rest are
  * recorded as not measured.
  */
-const MAX_TOKENS = process.env.EVAL_MAX_TOKENS ? Number(process.env.EVAL_MAX_TOKENS) : undefined;
-
-if (MAX_TOKENS !== undefined && !(Number.isInteger(MAX_TOKENS) && MAX_TOKENS > 0)) {
-  throw new Error(
-    `EVAL_MAX_TOKENS="${process.env.EVAL_MAX_TOKENS}" is not a positive whole number of tokens.`
-  );
-}
+const MAX_TOKENS = maxTokensOf(process.env.EVAL_MAX_TOKENS);
 
 let spentTokens = 0;
 const unrunByBudget: string[] = [];
@@ -517,9 +500,10 @@ describe.skipIf(!MODEL || !HAS_TOMTOM_KEY)(
           ? await untilAborted(task.oracle(), abortSignal).catch(recordNotMeasured(task))
           : undefined;
       skipOnOutage(task, run, context);
-      const judged = await judgeTask(task, run, reference, abortSignal).catch(
-        recordNotMeasured(task)
-      );
+      const judged = await judgeTask(task, run, reference, abortSignal).catch((error: unknown) => {
+        spentTokens += judgeTokensOf(error);
+        return recordNotMeasured(task)(error);
+      });
       const { labels, reason, toolFriction, judgeTokens } = judged.verdict;
       spentTokens += judgeTokens;
 
@@ -531,7 +515,7 @@ describe.skipIf(!MODEL || !HAS_TOMTOM_KEY)(
         reason,
         judgedOnCompleteData: onCompleteData(judged.toolViews),
         toolsCalled: run.toolCalls.map((call) => call.name),
-        failedToolCalls: run.toolCalls.filter((call) => call.isError).length,
+        failedToolCalls: judged.toolViews.filter((view) => view.status === "failed").length,
         tokens: totalTokens(run.usage),
         judgeTokens,
         ...(upstreamRequests !== undefined && { upstreamRequests }),

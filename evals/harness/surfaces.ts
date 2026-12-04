@@ -28,8 +28,8 @@
  * — which is the honest question: on the old surface, was the model's choice
  * among the six search tools defensible for this prompt?
  *
- * A tool with no legacy counterpart — one a later phase adds — maps to nothing,
- * so a scenario expecting it is reported as `unrepresentable` and left OUT of
+ * A tool with no legacy counterpart — one a later phase adds — is listed in
+ * `NEW_TOOLS` and maps to nothing, so a scenario expecting it is reported as `unrepresentable` and left OUT of
  * the baseline's accuracy denominator. Counting it as a baseline failure would
  * inflate the improvement with a tautology: of course the old server did not
  * call a tool it did not have.
@@ -48,11 +48,15 @@ const KEPT_NAMES = [
   "tomtom-data-viz",
 ] as const;
 
+/** Current tools the legacy release had no counterpart for. */
+const NEW_TOOLS: readonly string[] = [];
+
 /** Current tool → the legacy tools that count as the same decision. */
 export const LEGACY_EQUIVALENTS: Readonly<Record<string, readonly string[]>> = (() => {
-  const equivalents: Record<string, string[]> = Object.fromEntries(
-    KEPT_NAMES.map((name) => [name, [name]])
-  );
+  const equivalents: Record<string, string[]> = Object.fromEntries([
+    ...KEPT_NAMES.map((name) => [name, [name]]),
+    ...NEW_TOOLS.map((name) => [name, []]),
+  ]);
   for (const [legacyName, { lastRelease, replacedBy }] of RETIRED_TOOLS) {
     if (lastRelease !== LEGACY_RELEASE) continue;
     for (const current of replacedBy) {

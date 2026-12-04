@@ -111,9 +111,9 @@ describe("assertTransportForTarget", () => {
 
 describe("LEGACY_EQUIVALENTS", () => {
   it("maps every model-visible tool, so no scenario is scored against nothing", () => {
-    // The drift guard. A tool added to the registry without a row here would
-    // silently become "unrepresentable" on the baseline and vanish from the
-    // denominator — an improvement, on paper, made of a missing map entry.
+    // The drift guard. A tool added to the registry goes in `KEPT_NAMES`, a
+    // retired tool's `replacedBy`, or `NEW_TOOLS` in surfaces.ts when the legacy
+    // surface had no counterpart; unmapped, it would vanish from the denominator.
     const mapped = Object.keys(LEGACY_EQUIVALENTS).sort();
     expect(mapped).toEqual(DEFAULT_TOOLS.map((entry) => entry.name).sort());
   });
@@ -281,7 +281,7 @@ describe("summarizeScenarios", () => {
 });
 
 describe("firstAttempts", () => {
-  const rec = (prompt: string, modelId: string, hops: number): ScenarioRecord =>
+  const scenarioRecord = (prompt: string, modelId: string, hops: number): ScenarioRecord =>
     ({
       label: "l",
       serverRoot: "/x",
@@ -297,9 +297,13 @@ describe("firstAttempts", () => {
     }) as ScenarioRecord;
 
   it("keeps the first record per prompt and model, append order being chronological", () => {
-    const firsts = firstAttempts([rec("p", "m", 3), rec("p", "m", 1), rec("q", "m", 2)]);
+    const firsts = firstAttempts([
+      scenarioRecord("p", "m", 3),
+      scenarioRecord("p", "m", 1),
+      scenarioRecord("q", "m", 2),
+    ]);
     expect(firsts).toHaveLength(2);
-    expect(firsts.find((r) => r.prompt === "p")?.hops).toBe(3);
+    expect(firsts.find((first) => first.prompt === "p")?.hops).toBe(3);
   });
 });
 
@@ -313,7 +317,7 @@ describe("readScenarioLog", () => {
     const path = join(dir, "runs.jsonl");
     try {
       writeFileSync(path, '{"prompt":"a","hops":1}\n{"prompt":"b","hops":2}\n');
-      expect(readScenarioLog(path).map((r) => r.prompt)).toEqual(["a", "b"]);
+      expect(readScenarioLog(path).map((logged) => logged.prompt)).toEqual(["a", "b"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

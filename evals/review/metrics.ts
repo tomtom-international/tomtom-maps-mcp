@@ -26,6 +26,7 @@
  * | Step efficiency | Not needed, Repeat | every call |
  */
 
+import type { TaskResult } from "../capability/judge";
 import { type Agreement, agreement, type LabeledTask, recordOf, settledAnswer } from "./agreement";
 import { type FormAnswers, type FormQuestion, judgeFields, type Labels } from "./reviews";
 import type { Transcript } from "./runs";
@@ -186,12 +187,7 @@ export const labeledAnswer = (
  * however many runs `results` spans; undefined when none was.
  */
 export function metricsOfResults(
-  results: readonly {
-    id: string;
-    capability: string;
-    failedToolCalls?: number;
-    labels?: FormAnswers;
-  }[]
+  results: readonly Pick<TaskResult, "id" | "capability" | "failedToolCalls" | "labels">[]
 ): Metrics | undefined {
   const answers = results.flatMap(({ id, capability, failedToolCalls, labels }) =>
     labels

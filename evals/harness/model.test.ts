@@ -15,7 +15,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { foundryBaseUrl, resolveJudgeModelId, resolveProvider } from "./model";
+import { foundryBaseUrl, resolveJudgeModelId, resolveModelIds, resolveProvider } from "./model";
 
 const AZURE = { AZURE_RESOURCE_NAME: "resource", AZURE_API_KEY: "key" };
 const ANTHROPIC = { ANTHROPIC_API_KEY: "key" };
@@ -87,5 +87,32 @@ describe("resolveJudgeModelId", () => {
   it("takes EVAL_JUDGE_MODEL_ID over every default", () => {
     const environment = { EVAL_JUDGE_MODEL_ID: "gpt-5.1", AZURE_JUDGE_DEPLOYMENT_ID: "judge" };
     expect(resolveJudgeModelId("azure", environment)).toBe("gpt-5.1");
+  });
+});
+
+describe("resolveModelIds", () => {
+  it("takes EVAL_MODEL_IDS over Azure's own variables, on every provider", () => {
+    const environment = {
+      EVAL_MODEL_IDS: "gpt-4.1, gpt-5.1",
+      AZURE_MODEL_IDS: "other",
+      AZURE_DEPLOYMENT_ID: "deployment",
+    };
+    expect(resolveModelIds("azure", environment)).toEqual(["gpt-4.1", "gpt-5.1"]);
+    expect(resolveModelIds("anthropic", environment)).toEqual(["gpt-4.1", "gpt-5.1"]);
+  });
+
+  it("reads AZURE_MODEL_IDS, then AZURE_DEPLOYMENT_ID, on Azure only", () => {
+    expect(resolveModelIds("azure", { AZURE_MODEL_IDS: "a,b", AZURE_DEPLOYMENT_ID: "c" })).toEqual([
+      "a",
+      "b",
+    ]);
+    expect(resolveModelIds("azure", { AZURE_DEPLOYMENT_ID: "c" })).toEqual(["c"]);
+    expect(resolveModelIds("anthropic", { AZURE_DEPLOYMENT_ID: "c" })).toEqual(["claude-opus-5"]);
+  });
+
+  it("defaults per provider, and throws for one with no default", () => {
+    expect(resolveModelIds("azure", {})).toEqual(["gpt-5.1"]);
+    expect(resolveModelIds("foundry", {})).toEqual(["claude-opus-5-5"]);
+    expect(() => resolveModelIds("openai", {})).toThrow(/EVAL_MODEL_IDS/);
   });
 });

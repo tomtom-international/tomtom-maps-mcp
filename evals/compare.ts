@@ -524,9 +524,15 @@ function selectionCheck(score: TargetScore, reference: TargetScore): Check[] {
     const why = "† is a tool family match, another metric, so not compared";
     return [{ ...cells, reading: "unclear", why }];
   }
+  // Scenarios run once per target, so one scenario either way is a single sample's noise.
+  const scenariosApart =
+    Math.abs(after.accuracy - before.accuracy) * Math.min(after.evaluated, before.evaluated);
+  if (scenariosApart <= 1) {
+    const why = scenariosApart ? "one scenario apart, within one run's noise" : "the same";
+    return [{ ...cells, reading: "unclear", why }];
+  }
   const reading = sideOf(after.accuracy, before.accuracy);
-  const why = reading === "unclear" ? "the same" : "scored by the scenarios' checks, no judge";
-  return [{ ...cells, reading, why }];
+  return [{ ...cells, reading, why: "scored by the scenarios' checks, no judge" }];
 }
 
 /**
@@ -842,18 +848,28 @@ export function writeComparison(dir: string, labels?: readonly string[]) {
   return { markdown, problems, verdicts };
 }
 
-/** The newest sweep directory with anything in it. */
+/** A capability report or a scenario log, which a sweep that stopped early may have none of. */
+const RECORDED_FILE = /^(report\..+\.json|runs\..+\.jsonl)$/;
+
+/** What `sweepId` names a sweep: its start time as an ISO timestamp. */
+const SWEEP_ID = /^\d{4}-\d{2}-\d{2}T/;
+
+/** The newest sweep directory with a recorded run in it. */
 const newestSweep = (): string => {
   const sweeps = fs.existsSync(SWEEPS_DIR)
     ? fs
         .readdirSync(SWEEPS_DIR, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
+        // A sweep's id is its start time, so the newest sorts last; a hand-named directory is
+        // passed by name. Writing a comparison into an older sweep moves its mtime, not its id.
+        .filter((entry) => entry.isDirectory() && SWEEP_ID.test(entry.name))
         .map(({ name }) => path.join(SWEEPS_DIR, name))
-        .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)
+        .filter((dir) => fs.readdirSync(dir).some((file) => RECORDED_FILE.test(file)))
+        .sort()
     : [];
-  if (!sweeps.length)
-    throw new Error(`No sweep under ${SWEEPS_DIR}: run \`pnpm evals:run\` first.`);
-  return sweeps[0];
+  const newest = sweeps.at(-1);
+  if (!newest)
+    throw new Error(`No sweep with a run under ${SWEEPS_DIR}: run \`pnpm evals:run\` first.`);
+  return newest;
 };
 
 function main(): void {

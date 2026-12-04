@@ -347,6 +347,35 @@ describe("a sweep's comparison", () => {
       expect(verdict.verdict).toBe("better");
     });
 
+    it("reads tool selection only when more than one scenario apart", () => {
+      const scenarios = (failing: number): ScenarioRecord[] =>
+        Array.from({ length: 10 }, (_, index) => ({
+          label: "l",
+          serverRoot: "/x",
+          prompt: `prompt ${index}`,
+          expectedTool: "tomtom-discover-places",
+          accepted: [],
+          forbidden: [],
+          modelId: "gpt-5.1",
+          toolsCalled: [],
+          hops: 1,
+          passed: index >= failing,
+          tokens: 1,
+        }));
+      const scored = (label: string, failing: number) =>
+        scoreTarget({ label, reports: [run(all), run(all)], scenarios: scenarios(failing) });
+      const selection = (verdict: ReturnType<typeof verdictOn>) =>
+        verdict.checks.find(({ name }) => name === "tool selection accuracy");
+
+      const oneApart = verdictOn(scored("current", 1), scored("baseline", 0));
+      expect(selection(oneApart)).toMatchObject({ reading: "unclear" });
+      expect(oneApart).toMatchObject({ pass: true });
+
+      const threeApart = verdictOn(scored("current", 3), scored("baseline", 0));
+      expect(selection(threeApart)).toMatchObject({ reading: "worse" });
+      expect(threeApart).toMatchObject({ pass: false });
+    });
+
     it("passes a target that is no worse, without it being better", () => {
       const same = verdictOn(target("current", all, all), target("baseline", all, all));
       expect(same).toMatchObject({ verdict: "unclear", pass: true, blockers: [] });

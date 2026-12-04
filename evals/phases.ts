@@ -35,71 +35,19 @@ import type { EvalSurface } from "./harness/target";
 export interface Phase {
   /** Artefact label: `report.<id>.json`, `runs.<id>.jsonl`. */
   id: string;
-  /** Ordinal, for "compared with the phase before it". */
-  ordinal: number;
-  /** Short name for reports. */
-  title: string;
   /** Checkout, relative to the repo root. */
   root: string;
   /** Tool vocabulary — drives how scenario expectations are scored. */
   surface: EvalSurface;
-  /** What this phase adds to the one before it. */
-  adds: string;
-  /** One-paragraph statement of what it is for. */
-  intent: string;
 }
 
 export const PHASES: readonly Phase[] = [
-  {
-    id: "phase0",
-    ordinal: 0,
-    title: "Before the consolidation",
-    root: "../tomtom-mcp-baseline",
-    surface: "legacy",
-    adds: "—",
-    intent:
-      "The surface as it shipped: 13 model-visible tools, one per API endpoint. Every response " +
-      "is trimmed to fit the conversation and the trimming is lossy, so a question about a field " +
-      "that was dropped, or a total over a list that was capped, has no path to an answer.",
-  },
-  {
-    id: "phase1",
-    ordinal: 1,
-    title: "Consolidated tools",
-    root: "../tomtom-mcp-phase1",
-    surface: "consolidated",
-    adds: "Fewer, wider tools — no new capability",
-    intent:
-      "The tool collapse on its own: 13 tools become 8, with resolvers that take a place NAME " +
-      "where the old surface took coordinates. This is a HOP-COUNT change, not a capability " +
-      "change — nothing is answerable here that was not answerable before. Measuring it alone is " +
-      "what separates 'the agent picks the right tool' from 'the agent can compute the answer'.",
-  },
-  {
-    id: "phase2",
-    ordinal: 2,
-    title: "Code execution, no state",
-    root: "../tomtom-mcp-phase2",
-    surface: "consolidated",
-    adds: "`analyse` — code over this call's own result",
-    intent:
-      "Every data tool gains an optional `analyse`: JavaScript run on the server over the FULL " +
-      "untrimmed result of that same call, returning only what the code returns. The tool LIST is " +
-      "identical to phase 1, so any movement is attributable to code execution rather than to a " +
-      "new routing target. Nothing is held between calls, so the code sees one result at a time.",
-  },
-  {
-    id: "phase3",
-    ordinal: 3,
-    title: "Server-held datasets",
-    root: "../tomtom-mcp-phase3",
-    surface: "consolidated",
-    adds: "`dataset_id` handles + `describe-dataset`, `analyse-datasets`, `derive-datasets`",
-    intent:
-      "Results become addressable. Every tool returns a `dataset_id`; `tomtom-describe-dataset` " +
-      "reports what is in one, `tomtom-analyse-datasets` runs code across SEVERAL and " +
-      "`tomtom-derive-datasets` builds a new dataset from them for a later call. This is what " +
-      "phase 2 cannot express: relating one tool's result to another's, and refining an analysis " +
-      "without paying for the data twice.",
-  },
+  /** Before the consolidation: 13 tools, one per API endpoint, at `a9701549`. */
+  { id: "phase0", root: "../tomtom-mcp-phase0", surface: "legacy" },
+  /** Fewer, wider tools that take a place name, and no new capability. */
+  { id: "phase1", root: "../tomtom-mcp-phase1", surface: "consolidated" },
+  /** `analyse`: code over one call's own untrimmed result, with nothing held between calls. */
+  { id: "phase2", root: "../tomtom-mcp-phase2", surface: "consolidated" },
+  /** `dataset_id` handles, and code across several held results. */
+  { id: "phase3", root: "../tomtom-mcp-phase3", surface: "consolidated" },
 ];

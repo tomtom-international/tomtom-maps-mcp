@@ -33,17 +33,17 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { writeComparison } from "../evals/compare";
-import {
-  notMeasuredIn,
-  reportFiles,
-  stampOf,
-  SWEEPS_DIR,
-  sweepId,
-  unrunByBudgetIn,
-} from "../evals/harness/reports";
+import { reportFiles, SWEEPS_DIR, sweepId } from "../evals/harness/reports";
 import { assertFreshBuild } from "../evals/harness/stdio-session";
 import { REPO_ROOT } from "../evals/harness/target";
-import { manifestOf, planSweep, type Suite, type SweepPlan, type SweepTarget } from "../evals/sweep";
+import {
+  manifestOf,
+  planSweep,
+  runSuite,
+  type Suite,
+  type SweepPlan,
+  type SweepTarget,
+} from "../evals/sweep";
 
 /** Where a run of `suite` against `label` leaves its artefact. */
 const artefactOf = (suite: Suite, label: string): string =>
@@ -51,56 +51,31 @@ const artefactOf = (suite: Suite, label: string): string =>
     ? path.join(REPO_ROOT, "evals", "capability", `report.${label}.json`)
     : path.join(REPO_ROOT, "evals", "scenarios", `runs.${label}.jsonl`);
 
-type Outcome = { recorded: true; status: number | null } | { recorded: false; reason: string };
-
-/**
- * Runs one suite against one target, once more when it records nothing or, for capability,
- * leaves tasks not measured; a run that spent its token budget is not repeated.
- */
-function runSuite(plan: SweepPlan, target: SweepTarget, suite: Suite): Outcome {
-  const artefact = artefactOf(suite, target.label);
-  let before = stampOf(artefact);
-  let reason = "";
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    if (attempt > 1) console.log(`\n  ${target.label} ${suite}: ${reason} — running it again.\n`);
-    const { status } = spawnSync(
-      "pnpm",
-      ["exec", "vitest", "run", "--config", "evals/vitest.config.ts", `evals/${suite}`],
-      {
-        cwd: REPO_ROOT,
-        stdio: "inherit",
-        env: {
-          ...process.env,
-          ...plan.env,
-          EVAL_SERVER_ROOT: target.root,
-          EVAL_LABEL: target.label,
-          EVAL_SURFACE: target.surface,
-        },
-      }
-    );
-    const after = stampOf(artefact);
-    if (after === null || after === before) {
-      reason = `exited ${status ?? "abnormally"} without rewriting ${path.relative(REPO_ROOT, artefact)}`;
-      continue;
+/** Runs `suite` against `target` once, as its own vitest process, and returns its exit status. */
+const runOnce = (plan: SweepPlan, target: SweepTarget, suite: Suite) => (): number | null =>
+  spawnSync(
+    "pnpm",
+    ["exec", "vitest", "run", "--config", "evals/vitest.config.ts", `evals/${suite}`],
+    {
+      cwd: REPO_ROOT,
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        ...plan.env,
+        EVAL_SERVER_ROOT: target.root,
+        EVAL_LABEL: target.label,
+        EVAL_SURFACE: target.surface,
+      },
     }
-    if (suite === "scenarios") return { recorded: true, status };
-    const unrun = unrunByBudgetIn(artefact);
-    if (unrun) {
-      return {
-        recorded: false,
-        reason: `spent its EVAL_MAX_TOKENS budget with ${unrun} task(s) unrun, which a repeat would spend again`,
-      };
-    }
-    const missing = notMeasuredIn(artefact);
-    if (!missing) return { recorded: true, status };
-    reason = `left ${missing} task(s) not measured`;
-    before = after;
-  }
-  return { recorded: false, reason: `${reason}, twice` };
-}
+  ).status;
 
 function record(plan: SweepPlan, target: SweepTarget, suite: Suite, copyTo: string): void {
-  const outcome = runSuite(plan, target, suite);
+  const outcome = runSuite(
+    target,
+    suite,
+    artefactOf(suite, target.label),
+    runOnce(plan, target, suite)
+  );
   if (!outcome.recorded) {
     console.error(
       `\n✗ ${target.label} ${suite} ${outcome.reason}. Stopping rather than reporting a run that ` +
@@ -110,7 +85,9 @@ function record(plan: SweepPlan, target: SweepTarget, suite: Suite, copyTo: stri
   }
   fs.copyFileSync(artefactOf(suite, target.label), copyTo);
   if (outcome.status !== 0) {
-    console.log(`\n  ${target.label} ${suite} exited ${outcome.status}: recorded, failures included.`);
+    console.log(
+      `\n  ${target.label} ${suite} exited ${outcome.status}: recorded, failures included.`
+    );
   }
 }
 
@@ -118,7 +95,10 @@ function record(plan: SweepPlan, target: SweepTarget, suite: Suite, copyTo: stri
 function copyReused({ label, reusedFrom }: SweepTarget, dir: string): void {
   if (!reusedFrom) return;
   const log = `runs.${label}.jsonl`;
-  const names = [...reportFiles(reusedFrom, label), ...(fs.existsSync(path.join(reusedFrom, log)) ? [log] : [])];
+  const names = [
+    ...reportFiles(reusedFrom, label),
+    ...(fs.existsSync(path.join(reusedFrom, log)) ? [log] : []),
+  ];
   for (const name of names) fs.copyFileSync(path.join(reusedFrom, name), path.join(dir, name));
 }
 
@@ -137,7 +117,10 @@ function main(): void {
   const startedAt = new Date();
   const dir = path.join(SWEEPS_DIR, sweepId(startedAt));
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "sweep.json"), `${JSON.stringify(manifestOf(plan, startedAt), null, 2)}\n`);
+  fs.writeFileSync(
+    path.join(dir, "sweep.json"),
+    `${JSON.stringify(manifestOf(plan, startedAt), null, 2)}\n`
+  );
   for (const target of plan.targets) copyReused(target, dir);
   console.log(
     `sweep ${path.relative(REPO_ROOT, dir)}\n` +

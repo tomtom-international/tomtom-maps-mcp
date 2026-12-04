@@ -47,14 +47,15 @@ describe.skipIf(!ENABLED)("real MCP transport", { timeout: 120_000 }, () => {
   });
 
   it("advertises exactly the model-visible registry tools", () => {
-    expect([...session.toolNames].sort()).toEqual(DEFAULT_TOOLS.map((e) => e.name).sort());
+    expect([...session.toolNames].sort()).toEqual(DEFAULT_TOOLS.map((entry) => entry.name).sort());
   });
 
   it("hides the app-internal tools from a non-app client", () => {
-    // Derived from the registry as well as spelled out, so renaming an app tool
-    // cannot leave this assertion passing vacuously (it did, briefly, when
-    // tomtom-get-viz-data was renamed).
-    const appOnly = TOOL_ENTRIES.filter((e) => e.visibility === "app").map((e) => e.name);
+    // Derived from the registry, so renaming an app tool cannot leave this
+    // assertion passing vacuously.
+    const appOnly = TOOL_ENTRIES.filter((entry) => entry.visibility === "app").map(
+      (entry) => entry.name
+    );
     expect(appOnly.length).toBeGreaterThan(0);
     for (const name of appOnly) expect(session.toolNames, name).not.toContain(name);
 

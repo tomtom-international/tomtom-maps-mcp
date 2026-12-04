@@ -33,18 +33,18 @@ import "../harness/load-env";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { outageIn } from "../capability/judge";
 import { JUDGE_MODEL, JUDGE_MODEL_ID, JUDGE_PROVIDER } from "../harness/model";
 import {
   JUDGED_QUESTIONS,
-  type JudgedVerdict,
   judgeAgreement,
   type LabeledTask,
   loadLabeledTasks,
   reviewerAgreement,
+  type SettledVerdict,
   settledLabels,
+  withoutOutages,
 } from "./agreement";
-import { FORM_JUDGE_VERSION, judgeForm, verdictOf } from "./form-judge";
+import { FORM_JUDGE_VERSION, judgeForm, judgeTokensOf, verdictOf } from "./form-judge";
 import {
   consistency,
   JUDGEMENTS_DIRECTORY,
@@ -95,8 +95,7 @@ const promptVersion = `form-${FORM_JUDGE_VERSION}`;
 
 const keyOf = (task: LabeledTask): string => reviewKey(task.runId, task.transcript.taskId);
 const { runs, tasks: labeled } = loadLabeledTasks();
-// A capability run does not judge an answer a TomTom outage cut short, so no judge is scored on one.
-const tasks = labeled.filter((task) => !outageIn(task.transcript.toolCalls));
+const tasks = withoutOutages(labeled);
 const outages = labeled.length - tasks.length;
 const contextOf = new Map(runs.map((run) => [run.id, run.context]));
 const chosen = tasks.filter(
@@ -141,6 +140,7 @@ async function judgeAll(label: string): Promise<Judgements> {
   };
   const verdicts: Record<string, SavedVerdict[]> = {};
   const errors: Record<string, string[]> = {};
+  let errorTokens = 0;
   const jobs = chosen.flatMap((task) => Array.from({ length: repeats }, () => task));
   let done = 0;
   await inPool(jobs, async (task) => {
@@ -154,6 +154,7 @@ async function judgeAll(label: string): Promise<Judgements> {
         ...(errors[key] ?? []),
         error instanceof Error ? error.message : String(error),
       ];
+      errorTokens += judgeTokensOf(error);
     }
     done += 1;
     if (done % 10 === 0 || done === jobs.length) console.error(`judged ${done}/${jobs.length}`);
@@ -169,6 +170,7 @@ async function judgeAll(label: string): Promise<Judgements> {
     generatedAt: new Date().toISOString(),
     verdicts,
     errors,
+    errorTokens,
   };
 }
 
@@ -179,7 +181,7 @@ if (!values["report-only"]) console.error(`Saved ${writeJudgements(judgements)}`
 
 const judges: {
   name: string;
-  verdictOf: (task: LabeledTask) => JudgedVerdict | undefined;
+  verdictOf: (task: LabeledTask) => SettledVerdict | undefined;
   tokens?: number;
 }[] = [
   { name: "recorded with the run", verdictOf: (task) => task.transcript.judge },
@@ -190,12 +192,14 @@ const judges: {
       verdictOf: (task: LabeledTask) => majorityVerdict(saved.verdicts[keyOf(task)] ?? []),
       tokens: Object.values(saved.verdicts)
         .flat()
-        .reduce((sum, verdict) => sum + verdict.judgeTokens, 0),
+        .reduce((sum, verdict) => sum + verdict.judgeTokens, saved.errorTokens),
     };
   }),
 ];
 
-const SIDES: readonly (Split | "all")[] = ["tuning", "held-back", "all"];
+// One side when only that side was judged, so every judge's columns cover the same tasks.
+const SIDES: readonly (Split | "all")[] =
+  values.split === "all" ? ["tuning", "held-back", "all"] : [values.split as Split];
 const tasksOn = (side: Split | "all") =>
   tasks.filter((task) => side === "all" || splitOf(keyOf(task)) === side);
 
@@ -229,7 +233,9 @@ const wrongOnTuning = tasksOn("tuning").flatMap((task) => {
   const settled = settledLabels(task);
   const differing = JUDGED_QUESTIONS.filter(
     (question) =>
-      verdict && settled[question] !== undefined && settled[question] !== String(verdict[question])
+      verdict?.[question] !== undefined &&
+      settled[question] !== undefined &&
+      settled[question] !== String(verdict[question])
   );
   if (!differing.length) return [];
   return [

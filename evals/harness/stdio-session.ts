@@ -41,9 +41,11 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { jsonSchema, type ToolSet, tool } from "ai";
 import { isRecord } from "../../src/utils/record";
-import { parseToolText, type RecordedToolCall } from "./mcp-agent";
+import type { ToolCall } from "../vendor/types";
+import { parseToolText } from "./mcp-agent";
 import { type EvalTarget, TARGET } from "./target";
 
 /** `EVAL_STRINGIFY_ARGS=1` sends the model's arguments as Claude's clients sometimes do. */
@@ -65,13 +67,11 @@ const asClaudeSendsThem = (args: Record<string, unknown>): Record<string, unknow
     ])
   );
 
-/** A tool as the MCP server advertises it over the wire. */
-interface ListedTool {
-  name: string;
-  description?: string;
-  inputSchema: Record<string, unknown>;
-  _meta?: { ui?: { visibility?: string[] } };
-}
+/** Whether the server marks a tool as the MCP app's alone, by its `_meta.ui.visibility` hint. */
+const isAppOnly = (listedTool: Tool): boolean => {
+  const ui = listedTool._meta?.ui;
+  return isRecord(ui) && Array.isArray(ui.visibility) && ui.visibility.includes("app");
+};
 
 /** The `.ts` files under `root`'s `src/` modified after `since` (ms), relative to `root`. */
 export function sourcesNewerThan(root: string, since: number): string[] {
@@ -121,7 +121,7 @@ export interface StdioSession {
   /** The `instructions` the server sent on initialize, if any. */
   readonly instructions: string | undefined;
   /** AI SDK tools backed by real `callTool` round-trips. */
-  buildTools(calls: RecordedToolCall[]): ToolSet;
+  buildTools(calls: ToolCall[]): ToolSet;
   /** The requests the server has sent to TomTom since it started, counted by `count-upstream.mjs`. */
   upstreamRequests(): number;
   close(): Promise<void>;
@@ -162,19 +162,19 @@ export async function openStdioSession(target: EvalTarget = TARGET): Promise<Std
   });
   await client.connect(transport);
 
-  const listed = (await client.listTools()).tools as unknown as ListedTool[];
+  const { tools: listed } = await client.listTools();
 
   // App-internal tools are plumbing for the MCP app; a model must never see
   // them. Filtering here mirrors what a real client does with the visibility
   // hint — and `transport.test.ts` asserts the surface matches DEFAULT_TOOLS.
-  const agentTools = listed.filter((t) => !t._meta?.ui?.visibility?.includes("app"));
+  const agentTools = listed.filter((listedTool) => !isAppOnly(listedTool));
 
   return {
-    toolNames: agentTools.map((t) => t.name),
+    toolNames: agentTools.map((listedTool) => listedTool.name),
     target,
     instructions: client.getInstructions(),
 
-    buildTools(calls: RecordedToolCall[]): ToolSet {
+    buildTools(calls: ToolCall[]): ToolSet {
       return Object.fromEntries(
         agentTools.map((listedTool) => [
           listedTool.name,
@@ -190,9 +190,13 @@ export async function openStdioSession(target: EvalTarget = TARGET): Promise<Std
                 arguments: STRINGIFY_ARGS ? asClaudeSendsThem(args) : args,
               });
               const output = parseToolText(
-                ((result.content ?? []) as { type: string; text?: string }[])
-                  .filter((part) => part.type === "text")
-                  .map((part) => part.text ?? "")
+                (Array.isArray(result.content) ? result.content : [])
+                  .map((part: unknown) =>
+                    isRecord(part) && part.type === "text" && typeof part.text === "string"
+                      ? part.text
+                      : undefined
+                  )
+                  .filter((text) => text !== undefined)
                   .join("\n")
               );
               calls.push({

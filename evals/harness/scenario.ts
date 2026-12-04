@@ -99,8 +99,8 @@ export const expectNoneOfToolsCalled = (
 
 /**
  * Asserts the named tools were called in order, each strictly after the previous
- * one. Proves a genuinely sequential flow (categories → search) rather than a
- * parallel batch.
+ * one in the recorded calls. Calls one step issues together are recorded as each
+ * finishes, so this cannot tell a parallel batch from a sequence.
  */
 export const expectToolCalledInOrder = (
   run: AgentRun,
@@ -291,8 +291,6 @@ export interface ToolScenarioOptions {
    * (a result the server really returned).
    */
   priorTurns?: () => ModelMessage[] | Promise<ModelMessage[]>;
-  /** Tools that must ALL be called, each after the previous. */
-  inOrder?: readonly string[];
   /**
    * Argument-shape assertions, keyed by tool name — `{ "tomtom-discover-places":
    * (input) => !!input.poiCategories?.length }`. Each runs via
@@ -330,17 +328,9 @@ export interface ToolScenarioOptions {
   mode?: ToolMode;
 }
 
-/**
- * Binds a model list into a ready-to-use `runToolScenario`.
- *
- * Every scenario runs once per configured model ({@link MODELS}) and only passes
- * when ALL of them route correctly, so a prompt that works on one model can't
- * silently regress on another. The failure message names which model(s) failed
- * and what each called.
- */
 // Runs each `expectedArgs` predicate and returns the first failure, so the
 // scenario reports one actionable problem rather than a wall of them.
-const firstArgProblem = (
+const firstArgumentProblem = (
   run: AgentRun,
   {
     expectedArgs,
@@ -454,6 +444,14 @@ const skipUnrepresentable = (
   return { success: true, failureReason: "", skipped: reason };
 };
 
+/**
+ * Binds a model list into a ready-to-use `runToolScenario`.
+ *
+ * Every scenario runs once per configured model ({@link MODELS}) and only passes
+ * when ALL of them route correctly, so a prompt that works on one model can't
+ * silently regress on another. The failure message names which model(s) failed
+ * and what each called.
+ */
 export const createToolScenarioRunner =
   (models: readonly { id: string; model: LanguageModel }[] = MODELS) =>
   async ({
@@ -461,7 +459,6 @@ export const createToolScenarioRunner =
     acceptedAlternatives = [],
     forbiddenTools = [],
     priorTurns,
-    inOrder,
     acceptNoToolCall,
     mode = DEFAULT_SCENARIO_MODE,
     ...written
@@ -499,12 +496,11 @@ export const createToolScenarioRunner =
       return skipUnrepresentable(prompt, expectedTool, missing);
     }
 
-    // `inOrder` and `expectedArgs` are written against the current schemas — a
+    // `expectedArgs` is written against the current schemas — a
     // `where`/`poiCategories` predicate cannot be evaluated against a tool that
-    // took a hand-built bounding box. Dropping them on a baseline keeps what
+    // took a hand-built bounding box. Dropping it on a baseline keeps what
     // remains (which tool, how many hops) honest rather than uniformly failing.
-    const orderedTools = legacy ? undefined : inOrder;
-    const argChecks = legacy ? undefined : { expectedArgs, expectedArgsTogether };
+    const argumentChecks = legacy ? undefined : { expectedArgs, expectedArgsTogether };
     // Staged once, not per model: a live seed issues a real tool call, and each
     // model must see the same history for their results to be comparable.
     const staged = (await priorTurns?.()) ?? [];
@@ -527,9 +523,8 @@ export const createToolScenarioRunner =
       const problem = answeredFromContext
         ? undefined
         : (expectAnyToolCalled(run, ...reachable) ??
-          (orderedTools?.length ? expectToolCalledInOrder(run, ...orderedTools) : undefined) ??
           (banned.length ? expectNoneOfToolsCalled(run, ...banned) : undefined) ??
-          (argChecks ? firstArgProblem(run, argChecks) : undefined));
+          (argumentChecks ? firstArgumentProblem(run, argumentChecks) : undefined));
 
       if (problem) failures.push(`  ✗ [${id}]${formatScenarioFailure(run, problem)}`);
 

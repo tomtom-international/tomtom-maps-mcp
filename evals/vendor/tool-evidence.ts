@@ -61,8 +61,9 @@ export type ToolStatus = "ok" | "empty" | "failed";
  * records), ok (produced data). Used to check ungrounded claims.
  */
 export const classifyToolCall = (toolCall: ToolCall): ToolStatus => {
-  const output = toolCall.output;
+  if (toolCall.isError) return "failed";
 
+  const output = toolCall.output;
   if (output && typeof output === "object") {
     if ("error" in output) return "failed";
     const record = output as { count?: unknown; features?: unknown; entries?: unknown };
