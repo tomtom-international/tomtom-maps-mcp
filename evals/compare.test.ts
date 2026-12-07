@@ -348,8 +348,8 @@ describe("a sweep's comparison", () => {
     });
 
     it("reads tool selection only when more than one scenario apart", () => {
-      const scenarios = (failing: number): ScenarioRecord[] =>
-        Array.from({ length: 10 }, (_, index) => ({
+      const scenarios = (failing: number, length = 10): ScenarioRecord[] =>
+        Array.from({ length }, (_, index) => ({
           label: "l",
           serverRoot: "/x",
           prompt: `prompt ${index}`,
@@ -362,8 +362,12 @@ describe("a sweep's comparison", () => {
           passed: index >= failing,
           tokens: 1,
         }));
-      const scored = (label: string, failing: number) =>
-        scoreTarget({ label, reports: [run(all), run(all)], scenarios: scenarios(failing) });
+      const scored = (label: string, failing: number, length?: number) =>
+        scoreTarget({
+          label,
+          reports: [run(all), run(all)],
+          scenarios: scenarios(failing, length),
+        });
       const selection = (verdict: ReturnType<typeof verdictOn>) =>
         verdict.checks.find(({ name }) => name === "tool selection accuracy");
 
@@ -374,6 +378,14 @@ describe("a sweep's comparison", () => {
       const threeApart = verdictOn(scored("current", 3), scored("baseline", 0));
       expect(selection(threeApart)).toMatchObject({ reading: "worse" });
       expect(threeApart).toMatchObject({ pass: false });
+
+      // 3/5 against 4/5: (4/5 - 3/5) * 5 is 1.0000000000000004 in floats, still one apart.
+      const oneOfFive = verdictOn(scored("current", 2, 5), scored("baseline", 1, 5));
+      expect(selection(oneOfFive)).toMatchObject({ reading: "unclear" });
+
+      // 2/2 against 10/20 is half the scenarios apart, not one.
+      const halfApart = verdictOn(scored("current", 10, 20), scored("baseline", 0, 2));
+      expect(selection(halfApart)).toMatchObject({ reading: "worse" });
     });
 
     it("passes a target that is no worse, without it being better", () => {
@@ -535,5 +547,29 @@ describe("a sweep's comparison", () => {
     expect(JSON.parse(readFileSync(join(created, "results.json"), "utf-8")).targets).toHaveLength(
       2
     );
+  });
+
+  it("refuses scenario-only targets that ran different models", () => {
+    const record = (modelId: string): string =>
+      `${JSON.stringify({
+        label: "l",
+        serverRoot: ".",
+        prompt: "p",
+        expectedTool: "tomtom-discover-places",
+        accepted: [],
+        forbidden: [],
+        modelId,
+        toolsCalled: ["tomtom-discover-places"],
+        hops: 1,
+        passed: true,
+        tokens: 10,
+      })}\n`;
+    const created = sweep({
+      "runs.baseline.jsonl": record("gpt-5.1"),
+      "runs.current.jsonl": record("gpt-4.1"),
+    });
+    expect(writeComparison(created).problems).toEqual([
+      "current scenarios against baseline's: different models: [gpt-5.1] against [gpt-4.1]",
+    ]);
   });
 });

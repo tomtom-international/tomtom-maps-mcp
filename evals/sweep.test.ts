@@ -179,11 +179,11 @@ describe("runSuite", () => {
   let written = 0;
   /** A run that writes `report` to `artefact`, each write a second after the last, and exits 0. */
   const writing =
-    (artefact: string, ...reports: object[]) =>
+    (artefact: string, ...reports: (object | string)[]) =>
     (): number | null => {
       const report = reports.shift();
       if (report) {
-        writeFileSync(artefact, JSON.stringify(report));
+        writeFileSync(artefact, typeof report === "string" ? report : JSON.stringify(report));
         written += 1;
         utimesSync(artefact, written, written);
       }
@@ -209,6 +209,17 @@ describe("runSuite", () => {
     const artefact = artefactIn("unmeasured");
     const runs = writing(artefact, { summary: { notMeasured: 2 } }, { summary: {} });
     expect(runSuite(target, "capability", artefact, runs)).toEqual({ recorded: true, status: 0 });
+  });
+
+  it("runs once more after a report that cannot be read, rather than recording it", () => {
+    const artefact = artefactIn("unreadable");
+    const runs = writing(artefact, "{", { summary: {} });
+    expect(runSuite(target, "capability", artefact, runs)).toEqual({ recorded: true, status: 0 });
+    const twice = artefactIn("unreadable-twice");
+    expect(runSuite(target, "capability", twice, writing(twice, "{", "{"))).toMatchObject({
+      recorded: false,
+      reason: expect.stringMatching(/no summary that can be read, twice$/),
+    });
   });
 
   it("stops on a spent budget rather than spending it again", () => {

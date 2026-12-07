@@ -19,7 +19,7 @@
  * `scenarios/helpers.ts` splits from `@testing/agent-tool-calling`.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, type TestContext } from "vitest";
 import { getDefaultToolPrompts, type TOOL_NAMES } from "../../src/tools/tool-registry";
 import { MODEL } from "../harness/model";
 import {
@@ -73,9 +73,13 @@ export type ScenarioRow = Omit<ToolScenarioOptions, "expectedArgs" | "expectedAr
 
 const SUITE_OPTIONS = { timeout: 180_000, retry: 2 };
 
-async function expectRow({ expectedArgs, expectedArgsTogether, ...options }: ScenarioRow) {
+async function expectRow(
+  { expectedArgs, expectedArgsTogether, ...options }: ScenarioRow,
+  { signal }: TestContext
+) {
   const outcome = await runToolScenario({
     ...options,
+    abortSignal: signal,
     ...(expectedArgs && { expectedArgs: { [options.expectedTool]: expectedArgs } }),
     ...(expectedArgsTogether && {
       expectedArgsTogether: { [options.expectedTool]: expectedArgsTogether },
@@ -96,8 +100,8 @@ export function describeScenarios(title: string, rows: readonly ScenarioRow[]): 
   describe.skipIf(!MODEL)(title, SUITE_OPTIONS, () => {
     for (const row of rows) {
       // `$prompt` is vitest's quoted, shortened name, the key earlier scenario logs carry.
-      if (row.name) it(row.name, () => expectRow(row));
-      else it.each([row])("$prompt", expectRow);
+      if (row.name) it(row.name, (context) => expectRow(row, context));
+      else it.for([row])("$prompt", expectRow);
     }
   });
 }
@@ -114,10 +118,10 @@ export function describeRegistryScenarios(title: string, rows: readonly Registry
     for (const { tool, ...shared } of rows) {
       describe(tool, () => {
         const { canonical, rest } = canonicalAndRest(tool);
-        it(`classifies the canonical prompt: ${canonical}`, () =>
-          expectRow({ expectedTool: tool, prompt: canonical, ...shared }));
-        it.skipIf(!FULL_SCENARIOS).each(rest)("handles registry prompt: %s", (prompt) =>
-          expectRow({ expectedTool: tool, prompt, ...shared })
+        it(`classifies the canonical prompt: ${canonical}`, (context) =>
+          expectRow({ expectedTool: tool, prompt: canonical, ...shared }, context));
+        it.skipIf(!FULL_SCENARIOS).for(rest)("handles registry prompt: %s", (prompt, context) =>
+          expectRow({ expectedTool: tool, prompt, ...shared }, context)
         );
       });
     }

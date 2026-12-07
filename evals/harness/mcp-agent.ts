@@ -115,6 +115,24 @@ export const parseToolText = (text: string): unknown => {
   }
 };
 
+/**
+ * Runs a tool call, recording it in `calls` as failed when it throws: the AI SDK still hands the
+ * model the error, so the judge, the failed-call count and `outageIn` must see the call too.
+ */
+export async function recordingFailure<T>(
+  calls: ToolCall[],
+  call: { name: string; input: unknown },
+  run: () => Promise<T>
+): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    calls.push({ ...call, output: { error: message }, isError: true });
+    throw error;
+  }
+}
+
 const unwrap = (response: ToolResponse): unknown =>
   parseToolText(response.content.map((part) => part.text).join("\n"));
 
@@ -145,8 +163,8 @@ export const buildTools = (mode: "mocked" | "live", calls: ToolCall[]) =>
             calls.push({ name: entry.name, input, output });
             return output;
           }
-          const response = await (entry.handler as (input: unknown) => Promise<ToolResponse>)(
-            input
+          const response = await recordingFailure(calls, { name: entry.name, input }, () =>
+            (entry.handler as (input: unknown) => Promise<ToolResponse>)(input)
           );
           const output = unwrap(response);
           calls.push({ name: entry.name, input, output, isError: Boolean(response.isError) });

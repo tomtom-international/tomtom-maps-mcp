@@ -29,6 +29,7 @@ import {
   resolveProvider,
 } from "./harness/model";
 import {
+  judgesItself,
   notMeasuredIn,
   reportFiles,
   SWEEPS_DIR,
@@ -83,8 +84,11 @@ export function runSuite(
       };
     }
     const missing = notMeasuredIn(artefact);
-    if (!missing) return { recorded: true, status };
-    reason = `left ${missing} task(s) not measured`;
+    if (missing === 0) return { recorded: true, status };
+    reason =
+      missing === null
+        ? `wrote ${path.relative(REPO_ROOT, artefact)} with no summary that can be read`
+        : `left ${missing} task(s) not measured`;
     before = after;
   }
   return { recorded: false, reason: `${reason}, twice` };
@@ -205,7 +209,7 @@ function selfJudgingWarnings(environment: NodeJS.ProcessEnv): string[] {
   const judgeProvider = resolveProvider("EVAL_JUDGE_PROVIDER", environment);
   if (!provider || !judgeProvider) return [];
   const [model] = resolveModelIds(provider, environment);
-  if (model !== resolveJudgeModelId(judgeProvider, environment)) return [];
+  if (!judgesItself(model, resolveJudgeModelId(judgeProvider, environment))) return [];
   const others = availableProviders(environment).filter((other) => other !== judgeProvider);
   return [
     `${model} would judge its own capability runs` +

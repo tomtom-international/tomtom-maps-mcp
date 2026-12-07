@@ -45,7 +45,7 @@ import {
   PROVIDER,
   REQUIRE_MODEL,
 } from "../harness/model";
-import { envList } from "../harness/reports";
+import { envList, judgesItself } from "../harness/reports";
 import { getSharedSession } from "../harness/session";
 import type { StdioSession } from "../harness/stdio-session";
 import {
@@ -175,9 +175,7 @@ const upstreamRequestsLine = (count: number): string =>
 
 const judgeLine = (): string =>
   `${JUDGE_PROVIDER}/${JUDGE_MODEL_ID}` +
-  (JUDGE_PROVIDER === PROVIDER && JUDGE_MODEL_ID === MODELS[0]?.id
-    ? "   ⚠ the model under test judges itself"
-    : "");
+  (judgesItself(MODELS[0]?.id, JUDGE_MODEL_ID) ? "   ⚠ the model under test judges itself" : "");
 
 const tasksLine = (measured: number): string =>
   IS_SUBSET

@@ -23,7 +23,8 @@
 import { asSchema } from "ai";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TOOLS } from "../../src/tools/tool-registry";
-import { buildTools } from "./mcp-agent";
+import type { ToolCall } from "../vendor/types";
+import { buildTools, recordingFailure } from "./mcp-agent";
 import { SPECIFIC_MOCKS } from "./mocks";
 
 describe("buildTools", () => {
@@ -68,5 +69,24 @@ describe("buildTools", () => {
     expect(Object.keys(SPECIFIC_MOCKS).sort()).toEqual(
       DEFAULT_TOOLS.map((entry) => entry.name).sort()
     );
+  });
+});
+
+describe("recordingFailure", () => {
+  const call = { name: "tomtom-locate-place", input: { query: "Dam Square" } };
+
+  it("records a call that throws as failed, then rethrows", async () => {
+    const calls: ToolCall[] = [];
+    const timeout = new Error("Request timed out");
+    await expect(recordingFailure(calls, call, () => Promise.reject(timeout))).rejects.toBe(
+      timeout
+    );
+    expect(calls).toEqual([{ ...call, output: { error: "Request timed out" }, isError: true }]);
+  });
+
+  it("records nothing itself for a call that resolves", async () => {
+    const calls: ToolCall[] = [];
+    await expect(recordingFailure(calls, call, () => Promise.resolve("ok"))).resolves.toBe("ok");
+    expect(calls).toEqual([]);
   });
 });

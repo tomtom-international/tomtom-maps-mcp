@@ -326,6 +326,8 @@ export interface ToolScenarioOptions {
   supersedes?: { tool: string; expectedArgs?: ToolInputPredicate };
   /** Defaults to `mocked`; selection scenarios should never need `live`. */
   mode?: ToolMode;
+  /** The test's signal, so an attempt that timed out stops rather than running beside its retry. */
+  abortSignal?: AbortSignal;
 }
 
 // Runs each `expectedArgs` predicate and returns the first failure, so the
@@ -461,6 +463,7 @@ export const createToolScenarioRunner =
     priorTurns,
     acceptNoToolCall,
     mode = DEFAULT_SCENARIO_MODE,
+    abortSignal,
     ...written
   }: ToolScenarioOptions): Promise<ScenarioOutcome> => {
     assertTransportForTarget();
@@ -512,6 +515,7 @@ export const createToolScenarioRunner =
         model,
         mode,
         session,
+        abortSignal,
         messages: [...staged, { role: "user", content: prompt }],
       });
       lastRun = run;

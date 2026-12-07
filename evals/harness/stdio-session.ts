@@ -45,7 +45,7 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { jsonSchema, type ToolSet, tool } from "ai";
 import { isRecord } from "../../src/utils/record";
 import type { ToolCall } from "../vendor/types";
-import { parseToolText } from "./mcp-agent";
+import { parseToolText, recordingFailure } from "./mcp-agent";
 import { type EvalTarget, TARGET } from "./target";
 
 /** `EVAL_STRINGIFY_ARGS=1` sends the model's arguments as Claude's clients sometimes do. */
@@ -183,12 +183,18 @@ export async function openStdioSession(target: EvalTarget = TARGET): Promise<Std
             // The server's own JSON Schema, not a re-derivation from the Zod
             // shape — that difference is precisely what this mode tests.
             inputSchema: jsonSchema(listedTool.inputSchema as never),
-            execute: async (input: unknown) => {
+            execute: async (input: unknown, { abortSignal }) => {
               const args = input as Record<string, unknown>;
-              const result = await client.callTool({
-                name: listedTool.name,
-                arguments: STRINGIFY_ARGS ? asClaudeSendsThem(args) : args,
-              });
+              const result = await recordingFailure(calls, { name: listedTool.name, input }, () =>
+                client.callTool(
+                  {
+                    name: listedTool.name,
+                    arguments: STRINGIFY_ARGS ? asClaudeSendsThem(args) : args,
+                  },
+                  undefined,
+                  { signal: abortSignal }
+                )
+              );
               const output = parseToolText(
                 (Array.isArray(result.content) ? result.content : [])
                   .map((part: unknown) =>

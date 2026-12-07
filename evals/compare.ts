@@ -35,6 +35,7 @@ import { parseArgs } from "node:util";
 import type { CapabilityReport } from "./capability/judge";
 import {
   formatNumber,
+  judgesItself,
   type NumericStats,
   numericStats,
   readReports,
@@ -261,9 +262,7 @@ export function scoreTarget({ label, reports, scenarios, reusedFrom }: LoadedTar
         ({ settings, judgeModel }) => `${settings?.judgeProvider ?? "?"}/${judgeModel || "?"}`
       )
     ),
-    selfJudged: reports.some(
-      ({ model, judgeModel }) => Boolean(judgeModel) && judgeModel === model
-    ),
+    selfJudged: reports.some(({ model, judgeModel }) => judgesItself(model, judgeModel)),
     tasks: reports[0]?.summary.tasks ?? 0,
     capability: Object.fromEntries(
       METRICS.map(({ name, of }) => [name, numericStats(reports.map(({ summary }) => of(summary)))])
@@ -524,9 +523,16 @@ function selectionCheck(score: TargetScore, reference: TargetScore): Check[] {
     const why = "† is a tool family match, another metric, so not compared";
     return [{ ...cells, reading: "unclear", why }];
   }
-  // Scenarios run once per target, so one scenario either way is a single sample's noise.
+  // Scenarios run once per target, so one scenario either way is a single sample's noise. Counts
+  // that differ scale the gap to the larger, rounded: in floats, (4/5 - 3/5) * 5 is above 1.
   const scenariosApart =
-    Math.abs(after.accuracy - before.accuracy) * Math.min(after.evaluated, before.evaluated);
+    after.evaluated === before.evaluated
+      ? Math.abs(after.passed - before.passed)
+      : Math.round(
+          Math.abs(after.accuracy - before.accuracy) *
+            Math.max(after.evaluated, before.evaluated) *
+            1e9
+        ) / 1e9;
   if (scenariosApart <= 1) {
     const why = scenariosApart ? "one scenario apart, within one run's noise" : "the same";
     return [{ ...cells, reading: "unclear", why }];
@@ -829,7 +835,7 @@ export function writeComparison(dir: string, labels?: readonly string[]) {
   if (!targets.some(({ reports, scenarios }) => reports.length || scenarios.length)) {
     throw new Error(`No reports or scenario logs in ${dir}.`);
   }
-  const problems = sweepProblems(targets.filter(({ reports }) => reports.length));
+  const problems = sweepProblems(targets);
   const generatedAt = new Date();
   const markdown = path.join(dir, "comparison.md");
   fs.writeFileSync(markdown, renderComparison(dir, targets, problems, generatedAt));
