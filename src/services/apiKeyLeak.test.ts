@@ -22,6 +22,16 @@ import type { Polygon, Position } from "geojson";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RequestContextHolder } from "../requestContextHolder";
 import { runWithApiKey } from "./base/tomtomClient";
+import { getRoute as getDeprecatedRoute } from "./deprecated/routingService";
+import {
+  fuzzySearch as deprecatedFuzzySearch,
+  geocodeAddress,
+  poiSearch,
+  searchAlongRoute as searchAlongDeprecatedRoute,
+  searchEVStations,
+  searchInArea,
+  searchNearby,
+} from "./deprecated/searchService";
 import { getRoute } from "./routing/routingService";
 import {
   fetchBoundaries,
@@ -105,6 +115,18 @@ const calls: Array<[string, () => Promise<unknown>]> = [
   ],
   ["getTrafficIncidents (bbox)", () => getTrafficIncidents([4.8, 52.3, 5.0, 52.45])],
   ["getTrafficIncidents (polygon)", () => getTrafficIncidents(square)],
+  // The deprecated tools' services.
+  ["deprecated getRoute", () => getDeprecatedRoute([amsterdam, utrecht])],
+  ["deprecated fuzzySearch", () => deprecatedFuzzySearch("coffee")],
+  ["poiSearch", () => poiSearch("coffee")],
+  ["geocodeAddress", () => geocodeAddress("Dam 1, Amsterdam")],
+  ["searchNearby", () => searchNearby(amsterdam, { poiCategories: ["CAFE_PUB"] })],
+  ["searchInArea", () => searchInArea({ query: "coffee", center: amsterdam, radius: 1000 })],
+  ["searchEVStations", () => searchEVStations({ position: amsterdam })],
+  [
+    "deprecated searchAlongRoute",
+    () => searchAlongDeprecatedRoute({ origin: amsterdam, destination: utrecht, query: "coffee" }),
+  ],
 ];
 
 describe("Service calls send the session's key and client, and never return the key (#283)", () => {

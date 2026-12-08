@@ -50,14 +50,23 @@ describe("createServer wiring", () => {
     // Spelled out rather than derived, so a tool silently appearing in or
     // vanishing from the model's surface shows up as a diff in review.
     expect(agentVisible).toEqual([
+      "tomtom-area-search",
       "tomtom-data-viz",
       "tomtom-discover-places",
       "tomtom-dynamic-map",
+      "tomtom-ev-search",
+      "tomtom-fuzzy-search",
+      "tomtom-geocode",
       "tomtom-get-traffic",
       "tomtom-locate-place",
+      "tomtom-nearby",
       "tomtom-plan-route",
       "tomtom-poi-categories",
+      "tomtom-poi-search",
       "tomtom-reverse-geocode",
+      "tomtom-routing",
+      "tomtom-search-along-route",
+      "tomtom-traffic",
     ]);
     expect(agentVisible).toHaveLength(DEFAULT_TOOLS.length);
   });

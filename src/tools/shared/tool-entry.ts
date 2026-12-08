@@ -17,7 +17,7 @@
  * (`plugins/agent-toolkit/src/types`): `description`, `inputSchema` and
  * `examplePrompts` mean the same thing on both sides, and `handler` is its
  * `execute`. The fields MCP needs and the toolkit does not are `title`, `app`,
- * `visibility`, `openWorldHint`, `uiOnly` and `refetch`.
+ * `visibility`, `openWorldHint`, `uiOnly`, `refetch` and `replacedBy`.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -107,6 +107,11 @@ export interface ToolEntry {
    * be a second billed request that usage figures can't tell from the first.
    */
   refetch?: boolean;
+  /**
+   * For a deprecated tool, the listed tools that replace it. It stays listed and callable,
+   * and its description starts by naming them (`deprecationNotice`).
+   */
+  replacedBy?: readonly [string, ...string[]];
   /**
    * Example USER PROMPTS that should route to this tool, the first the canonical
    * one; `getDefaultToolPrompts()` returns them for a tool-selection eval.

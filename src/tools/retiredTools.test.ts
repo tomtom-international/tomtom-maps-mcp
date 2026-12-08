@@ -88,14 +88,6 @@ describe("RETIRED_TOOLS mappings", () => {
     expect(discover.safeParse({ where: { ...where, sortBy: "detourOffset" } }).success).toBe(true);
     expect(discover.safeParse({ where }).success).toBe(false);
   });
-
-  it("spells out how tomtom-area-search's corner pairs and polygon become a within scope", () => {
-    const message = RETIRED_TOOLS.get("tomtom-area-search")?.message;
-    expect(message).toContain(
-      "boundingBox [topLeftLon, bottomRightLat, bottomRightLon, topLeftLat], that is [west, south, east, north]"
-    );
-    expect(message).toContain('geometries: [{ type: "Polygon", coordinates: [vertices');
-  });
 });
 
 describe("toolNames.json", () => {

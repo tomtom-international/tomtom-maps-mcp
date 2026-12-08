@@ -21,7 +21,14 @@ import { object, safeParse, toJSONSchema } from "zod";
 import { tomtomLocatePlaceSchema } from "../schemas/search/discoverPlacesSchema";
 import { discoverPlacesHandler } from "./services/discover-places";
 import { type ToolEntry, toolEntry } from "./shared/tool-entry";
-import { DEFAULT_TOOLS, getDefaultToolPrompts, TOOL_ENTRIES, TOOL_NAMES } from "./tool-registry";
+import {
+  CURRENT_TOOLS,
+  DEFAULT_TOOLS,
+  deprecationNotice,
+  getDefaultToolPrompts,
+  TOOL_ENTRIES,
+  TOOL_NAMES,
+} from "./tool-registry";
 
 const entryNamed = (name: string): ToolEntry | undefined =>
   TOOL_ENTRIES.find((entry) => entry.name === name);
@@ -96,9 +103,14 @@ describe("TOOL_ENTRIES", () => {
 });
 
 describe("getDefaultToolPrompts", () => {
-  it("returns one entry per model-visible tool", () => {
+  it("returns one entry per model-visible tool that is not deprecated", () => {
     const prompts = getDefaultToolPrompts();
-    expect(Object.keys(prompts).sort()).toEqual(DEFAULT_TOOLS.map((entry) => entry.name).sort());
+    expect(Object.keys(prompts).sort()).toEqual(
+      DEFAULT_TOOLS.filter((entry) => !entry.replacedBy)
+        .map((entry) => entry.name)
+        .sort()
+    );
+    expect(CURRENT_TOOLS.map((entry) => entry.name).sort()).toEqual(Object.keys(prompts).sort());
   });
 
   it("gives every model-visible tool at least one example prompt", () => {
@@ -107,6 +119,54 @@ describe("getDefaultToolPrompts", () => {
     for (const [name, list] of Object.entries(prompts)) {
       expect(list.length, `${name} has no examplePrompts`).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("deprecated tools", () => {
+  const deprecated = TOOL_ENTRIES.filter((entry) => entry.replacedBy);
+
+  it("lists the tools release 1.7.0 replaced, until their replacements are offered everywhere", () => {
+    expect(deprecated.map((entry) => entry.name).sort()).toEqual([
+      "tomtom-area-search",
+      "tomtom-ev-search",
+      "tomtom-fuzzy-search",
+      "tomtom-geocode",
+      "tomtom-nearby",
+      "tomtom-poi-search",
+      "tomtom-routing",
+      "tomtom-search-along-route",
+      "tomtom-traffic",
+    ]);
+  });
+
+  it.each(deprecated.map((entry) => [entry.name, entry] as const))(
+    "%s starts its description by naming its replacements",
+    (_name, entry) => {
+      expect(entry.description.startsWith(`${deprecationNotice(entry.replacedBy ?? [])} `)).toBe(
+        true
+      );
+    }
+  );
+
+  it.each(deprecated.map((entry) => [entry.name, entry] as const))(
+    "%s is replaced by listed tools that are not deprecated themselves",
+    (_name, entry) => {
+      for (const name of entry.replacedBy ?? []) {
+        const replacement = entryNamed(name);
+        expect(replacement, name).toBeDefined();
+        expect(replacement?.replacedBy, name).toBeUndefined();
+        expect(replacement?.visibility, name).not.toBe("app");
+      }
+    }
+  );
+
+  it("reads 'Deprecated: use <tool> instead.', as the MCP tool lifecycle words it", () => {
+    expect(deprecationNotice(["tomtom-plan-route"])).toBe(
+      "Deprecated: use tomtom-plan-route instead."
+    );
+    expect(deprecationNotice(["tomtom-discover-places", "tomtom-locate-place"])).toBe(
+      "Deprecated: use tomtom-discover-places or tomtom-locate-place instead."
+    );
   });
 });
 

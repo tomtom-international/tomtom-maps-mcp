@@ -22,8 +22,8 @@
  * and prove nothing except that the tool was renamed.
  *
  * This is the map that makes the replay mean something. Each current tool lists
- * the legacy tools it absorbed, read from the `replacedBy` of the tools
- * `RETIRED_TOOLS` retired after the legacy release, plus the tools that kept
+ * the legacy tools it absorbed, read from the `replacedBy` of the deprecated
+ * registry rows, which are the legacy release's tools, plus the tools that kept
  * their names. A baseline run passes when the agent picked ANY tool from the set
  * — which is the honest question: on the old surface, was the model's choice
  * among the six search tools defensible for this prompt?
@@ -35,10 +35,7 @@
  * call a tool it did not have.
  */
 
-import { RETIRED_TOOLS } from "../../src/tools/retiredTools";
-
-/** The release whose tools are the legacy surface: the last before the consolidation. */
-const LEGACY_RELEASE = "1.6.16";
+import { TOOL_ENTRIES } from "../../src/tools/tool-registry";
 
 /** Tools the legacy release listed under the names the current one still uses. */
 const KEPT_NAMES = [
@@ -57,8 +54,7 @@ export const LEGACY_EQUIVALENTS: Readonly<Record<string, readonly string[]>> = (
     ...KEPT_NAMES.map((name) => [name, [name]]),
     ...NEW_TOOLS.map((name) => [name, []]),
   ]);
-  for (const [legacyName, { lastRelease, replacedBy }] of RETIRED_TOOLS) {
-    if (lastRelease !== LEGACY_RELEASE) continue;
+  for (const { name: legacyName, replacedBy = [] } of TOOL_ENTRIES) {
     for (const current of replacedBy) {
       equivalents[current] = [...(equivalents[current] ?? []), legacyName];
     }

@@ -22,7 +22,7 @@
 
 import { asSchema } from "ai";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TOOLS } from "../../src/tools/tool-registry";
+import { CURRENT_TOOLS } from "../../src/tools/tool-registry";
 import type { ToolCall } from "../vendor/types";
 import { buildTools, recordingFailure } from "./mcp-agent";
 import { SPECIFIC_MOCKS } from "./mocks";
@@ -31,7 +31,7 @@ describe("buildTools", () => {
   const tools = buildTools("mocked", []);
 
   it("exposes exactly the model-visible tools", () => {
-    expect(Object.keys(tools).sort()).toEqual(DEFAULT_TOOLS.map((entry) => entry.name).sort());
+    expect(Object.keys(tools).sort()).toEqual(CURRENT_TOOLS.map((entry) => entry.name).sort());
   });
 
   it("converts every tool's Zod shape to a valid JSON Schema", async () => {
@@ -45,7 +45,7 @@ describe("buildTools", () => {
   });
 
   it("carries each tool's real description through to the model", () => {
-    for (const entry of DEFAULT_TOOLS) {
+    for (const entry of CURRENT_TOOLS) {
       expect(tools[entry.name].description, entry.name).toBe(entry.description);
     }
   });
@@ -67,7 +67,7 @@ describe("buildTools", () => {
 
   it("has a canned result for every model-visible tool, and none for anything else", () => {
     expect(Object.keys(SPECIFIC_MOCKS).sort()).toEqual(
-      DEFAULT_TOOLS.map((entry) => entry.name).sort()
+      CURRENT_TOOLS.map((entry) => entry.name).sort()
     );
   });
 });

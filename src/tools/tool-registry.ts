@@ -23,6 +23,17 @@
  */
 
 import { tomtomDataVizSchema } from "../schemas/dataViz/dataVizSchema";
+import {
+  tomtomAreaSearchSchema,
+  tomtomEvSearchSchema,
+  tomtomFuzzySearchSchema,
+  tomtomGeocodeSearchSchema,
+  tomtomNearbySearchSchema,
+  tomtomPOISearchSchema,
+  tomtomRoutingSchema,
+  tomtomSearchAlongRouteSchema,
+  tomtomTrafficSchema,
+} from "../schemas/deprecated/deprecatedSchemas";
 import { tomtomDynamicMapSchema } from "../schemas/map/dynamicMapSchema";
 import { tomtomPlanRouteSchema } from "../schemas/routing/planRouteSchema";
 import {
@@ -45,6 +56,17 @@ import {
   reportAppStatusHandler,
   reportAppStatusSchema,
 } from "./app-tools";
+import {
+  areaSearchHandler,
+  evSearchHandler,
+  fuzzySearchHandler,
+  geocodeHandler,
+  nearbySearchHandler,
+  poiSearchHandler,
+  routingHandler,
+  searchAlongRouteHandler,
+  trafficHandler,
+} from "./deprecated/handlers";
 import { dataVizHandler } from "./services/data-viz";
 import { discoverPlacesHandler } from "./services/discover-places";
 import { dynamicMapHandler } from "./services/dynamic-map";
@@ -66,6 +88,10 @@ const app = (category: ToolAppCategory, appName: string): ToolApp => ({
 
 /** The app for every tool whose result is places, routes or a search area. */
 const PLACES_AND_ROUTES_APP = app("map", "places-and-routes");
+
+/** The sentence a deprecated tool's description starts with, naming its `replacedBy`. */
+export const deprecationNotice = (replacedBy: readonly string[]): string =>
+  `Deprecated: use ${replacedBy.join(" or ")} instead.`;
 
 /**
  * Every tool the server registers, in registration order.
@@ -332,6 +358,113 @@ export const TOOL_REGISTRY = [
   }),
 
   // ---------------------------------------------------------------------------
+  // Deprecated: the tools release 1.6.16 listed, with their 1.6.16 contracts, kept
+  // listed until every platform offers their replacements (src/tools/deprecated/).
+  // ---------------------------------------------------------------------------
+  toolEntry({
+    name: "tomtom-geocode",
+    title: "TomTom Geocode",
+    replacedBy: ["tomtom-locate-place"],
+    description: `${deprecationNotice(["tomtom-locate-place"])} Convert street addresses to coordinates.`,
+    inputSchema: tomtomGeocodeSearchSchema,
+    handler: geocodeHandler,
+    app: PLACES_AND_ROUTES_APP,
+  }),
+  toolEntry({
+    name: "tomtom-fuzzy-search",
+    title: "TomTom Fuzzy Search",
+    replacedBy: ["tomtom-discover-places", "tomtom-locate-place"],
+    description:
+      `${deprecationNotice(["tomtom-discover-places", "tomtom-locate-place"])} ` +
+      "Typo-tolerant search for addresses, points of interest, and geographies.",
+    inputSchema: tomtomFuzzySearchSchema,
+    handler: fuzzySearchHandler,
+    app: PLACES_AND_ROUTES_APP,
+  }),
+  toolEntry({
+    name: "tomtom-poi-search",
+    title: "TomTom POI Search",
+    replacedBy: ["tomtom-discover-places"],
+    description:
+      `${deprecationNotice(["tomtom-discover-places"])} ` +
+      "Search for a specific business or POI by name, or browse an entire POI category. Best for finding a known place (e.g. 'Starbucks') or listing all businesses of a type (e.g. the 'ITALIAN_RESTAURANT' category code from tomtom-poi-categories). Supports optional location bias but does not constrain results to a strict geographic boundary — tomtom-area-search does that.",
+    inputSchema: tomtomPOISearchSchema,
+    handler: poiSearchHandler,
+    app: PLACES_AND_ROUTES_APP,
+  }),
+  toolEntry({
+    name: "tomtom-nearby",
+    title: "TomTom Nearby Search",
+    replacedBy: ["tomtom-discover-places"],
+    description:
+      `${deprecationNotice(["tomtom-discover-places"])} ` +
+      "Find places of a kind close to a specific point. Best for 'what's around here?' queries when you have exact coordinates (lat/lon). Needs poiCategories, or a brand, fuel, connector or charging-power filter. Returns results sorted by distance. Use tomtom-area-search instead when the search area is a polygon or bounding box rather than a simple radius.",
+    inputSchema: tomtomNearbySearchSchema,
+    handler: nearbySearchHandler,
+    app: PLACES_AND_ROUTES_APP,
+  }),
+  toolEntry({
+    name: "tomtom-area-search",
+    title: "TomTom Area Search",
+    replacedBy: ["tomtom-discover-places", "tomtom-locate-place"],
+    description:
+      `${deprecationNotice(["tomtom-discover-places", "tomtom-locate-place"])} ` +
+      "Find all POIs within a strict geographic boundary — polygon, bounding box, or circle. Use this when the search must be confined to a specific region (e.g. 'restaurants inside Westminster', 'hotels within this polygon'). Unlike tomtom-nearby (radius from a point) or tomtom-poi-search (location bias), this tool guarantees results are inside the defined geometry. " +
+      omittedUnlessGeometry("The search area outline", "is"),
+    inputSchema: tomtomAreaSearchSchema,
+    handler: areaSearchHandler,
+    app: PLACES_AND_ROUTES_APP,
+  }),
+  toolEntry({
+    name: "tomtom-ev-search",
+    title: "TomTom EV Charging Search",
+    replacedBy: ["tomtom-discover-places"],
+    description:
+      `${deprecationNotice(["tomtom-discover-places"])} ` +
+      "Find EV charging stations with their connector types and power levels. Results carry no real-time charger availability.",
+    inputSchema: tomtomEvSearchSchema,
+    handler: evSearchHandler,
+    app: PLACES_AND_ROUTES_APP,
+  }),
+  toolEntry({
+    name: "tomtom-search-along-route",
+    title: "TomTom Search Along Route",
+    replacedBy: ["tomtom-discover-places"],
+    description:
+      `${deprecationNotice(["tomtom-discover-places"])} ` +
+      "Find points of interest (restaurants, gas stations, hotels, etc.) along a route corridor. Calculates the route between origin and destination, then searches for POIs within a configurable distance from the route. " +
+      omittedUnlessGeometry("The route line", "is"),
+    inputSchema: tomtomSearchAlongRouteSchema,
+    handler: searchAlongRouteHandler,
+    app: PLACES_AND_ROUTES_APP,
+  }),
+  toolEntry({
+    name: "tomtom-routing",
+    title: "TomTom Routing",
+    replacedBy: ["tomtom-plan-route"],
+    description:
+      `${deprecationNotice(["tomtom-plan-route"])} ` +
+      "Calculate optimal routes through an ordered list of locations [origin, ...stops, destination]. The primary tool for directions, routes, travel time, or distance between places — whether a simple A-to-B or a multi-stop itinerary (e.g. 'route from Amsterdam to Berlin', 'drive from A to B via C and D'). Returns distance, travel time and traffic delay, with a summary per leg. Turn-by-turn instructions are not available. " +
+      omittedUnlessGeometry("Route polylines"),
+    inputSchema: tomtomRoutingSchema,
+    handler: routingHandler,
+    app: PLACES_AND_ROUTES_APP,
+  }),
+  toolEntry({
+    name: "tomtom-traffic",
+    title: "TomTom Traffic",
+    replacedBy: ["tomtom-get-traffic"],
+    description:
+      `${deprecationNotice(["tomtom-get-traffic"])} ` +
+      "Find traffic incidents in an area. The primary tool for questions about traffic, accidents, road closures, congestion, or dangerous road conditions. " +
+      "Returns severity, description, delay and affected roads for each incident. " +
+      omittedUnlessGeometry("Incident locations"),
+    inputSchema: tomtomTrafficSchema,
+    handler: trafficHandler,
+    app: app("traffic", "incidents"),
+  }),
+
+  // ---------------------------------------------------------------------------
   // App-internal (hidden from the model)
   // ---------------------------------------------------------------------------
   toolEntry({
@@ -394,9 +527,14 @@ export const DEFAULT_TOOLS: readonly ToolEntry[] = TOOL_ENTRIES.filter(
   (entry) => entry.visibility !== "app"
 );
 
+/** The model-visible tools but the deprecated ones: the surface the evals measure. */
+export const CURRENT_TOOLS: readonly ToolEntry[] = DEFAULT_TOOLS.filter(
+  (entry) => !entry.replacedBy
+);
+
 /**
- * `examplePrompts` for every model-visible tool, keyed by tool name, for a
+ * `examplePrompts` for every {@link CURRENT_TOOLS} tool, keyed by tool name, for a
  * tool-selection eval: the same contract as the agent toolkit's `getDefaultToolPrompts()`.
  */
 export const getDefaultToolPrompts = (): Record<string, readonly string[]> =>
-  Object.fromEntries(DEFAULT_TOOLS.map((entry) => [entry.name, entry.examplePrompts ?? []]));
+  Object.fromEntries(CURRENT_TOOLS.map((entry) => [entry.name, entry.examplePrompts ?? []]));

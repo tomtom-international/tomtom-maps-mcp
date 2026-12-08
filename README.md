@@ -261,6 +261,22 @@ These guides help you integrate the MCP server with your tools and environments:
 | `tomtom-dynamic-map` | Interactive map with markers, routes and polygons, rendered by the MCP app | https://developer.tomtom.com/map-display-api/documentation/tomtom-orbis-maps/vector-style |
 | `tomtom-data-viz` | Visualize a GeoJSON dataset — markers, heatmaps, clusters, choropleths — from a URL or inline data | https://developer.tomtom.com/map-display-api/documentation/tomtom-orbis-maps/vector-style |
 
+### Deprecated tools
+
+These tools were replaced in 1.7.0. They're still listed and work as they did in 1.6.16, so clients that haven't picked up the new tools yet keep working. Each description starts with the tool to use instead. Move to the new tools: these will be removed in a later major release.
+
+| Tool | Use instead |
+|------|-------------|
+| `tomtom-fuzzy-search` | `tomtom-discover-places`, or `tomtom-locate-place` for one named place |
+| `tomtom-poi-search` | `tomtom-discover-places` |
+| `tomtom-nearby` | `tomtom-discover-places` |
+| `tomtom-area-search` | `tomtom-discover-places`, or `tomtom-locate-place` for an area's boundary |
+| `tomtom-ev-search` | `tomtom-discover-places` |
+| `tomtom-search-along-route` | `tomtom-discover-places` |
+| `tomtom-geocode` | `tomtom-locate-place` |
+| `tomtom-routing` | `tomtom-plan-route` |
+| `tomtom-traffic` | `tomtom-get-traffic` |
+
 Every data tool returns the model a trimmed projection and, in the same result's
 `_meta`, the data its MCP app draws client-side. The server
 keeps none of it. See [docs/tools-architecture.md](./docs/tools-architecture.md)

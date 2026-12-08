@@ -27,7 +27,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TOOLS } from "../../src/tools/tool-registry";
+import { CURRENT_TOOLS } from "../../src/tools/tool-registry";
 import { willRunScenarios } from "./global-setup";
 import {
   firstAttempts,
@@ -112,10 +112,10 @@ describe("assertTransportForTarget", () => {
 describe("LEGACY_EQUIVALENTS", () => {
   it("maps every model-visible tool, so no scenario is scored against nothing", () => {
     // The drift guard. A tool added to the registry goes in `KEPT_NAMES`, a
-    // retired tool's `replacedBy`, or `NEW_TOOLS` in surfaces.ts when the legacy
+    // deprecated tool's `replacedBy`, or `NEW_TOOLS` in surfaces.ts when the legacy
     // surface had no counterpart; unmapped, it would vanish from the denominator.
     const mapped = Object.keys(LEGACY_EQUIVALENTS).sort();
-    expect(mapped).toEqual(DEFAULT_TOOLS.map((entry) => entry.name).sort());
+    expect(mapped).toEqual(CURRENT_TOOLS.map((entry) => entry.name).sort());
   });
 
   it("lists the legacy surface the pre-consolidation server advertised", () => {

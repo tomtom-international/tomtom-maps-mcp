@@ -88,6 +88,25 @@ const TOOLS: ToolDef[] = [
   // Traffic
   { name: "tomtom-get-traffic", description: "get-traffic: renders live traffic flow with auto-opened incident popup",
     contentCheck: "incidents", appChecks: ["#live-traffic-timer", ".live-dot", ".live-label"] },
+  // Deprecated: the apps draw their 1.6.16 results
+  { name: "tomtom-geocode", description: "geocode (deprecated): renders map with pins, shows POI popup on marker click",
+    contentCheck: "address", popupCheck: POI_POPUP },
+  { name: "tomtom-fuzzy-search", description: "fuzzy-search (deprecated): renders search results, shows POI popup on marker click",
+    contentCheck: "results", popupCheck: POI_POPUP },
+  { name: "tomtom-poi-search", description: "poi-search (deprecated): renders POI markers, shows popup on click",
+    contentCheck: "results", popupCheck: POI_POPUP },
+  { name: "tomtom-nearby", description: "nearby (deprecated): renders nearby places, shows POI popup on marker click",
+    contentCheck: "results", popupCheck: POI_POPUP },
+  { name: "tomtom-area-search", description: "area-search (deprecated): renders boundary polygon and pins, shows POI popup on click",
+    contentCheck: "results", hasTraffic: false, popupCheck: POI_POPUP, drawn: ["Polygon"] },
+  { name: "tomtom-ev-search", description: "ev-search (deprecated): renders EV station markers, shows POI popup on click",
+    contentCheck: "results", hasTraffic: false, popupCheck: POI_POPUP },
+  { name: "tomtom-search-along-route", description: "search-along-route (deprecated): renders route with POI markers, shows popup on click",
+    contentCheck: "results", popupCheck: POI_POPUP, drawn: ["LineString"] },
+  { name: "tomtom-routing", description: "routing (deprecated): renders route on map with waypoint markers",
+    contentCheck: "featurecollection" },
+  { name: "tomtom-traffic", description: "traffic (deprecated): renders live traffic flow with auto-opened incident popup",
+    contentCheck: "incidents", appChecks: ["#live-traffic-timer", ".live-dot", ".live-label"] },
   // Map & Viz
   { name: "tomtom-dynamic-map", description: "dynamic-map: renders marker at Amsterdam, shows popup on click" },
   { name: "tomtom-data-viz", description: "data-viz: renders data visualization with title overlay",
@@ -301,7 +320,7 @@ test.describe.serial("Tools — show_ui: true", () => {
       }
 
       // Tool-specific popup assertions
-      if (tool.name === "tomtom-get-traffic") {
+      if (tool.name === "tomtom-get-traffic" || tool.name === "tomtom-traffic") {
         await verifyTrafficPopup(app);
       } else if (tool.name === "tomtom-dynamic-map") {
         await verifyDynamicMapPopup(app);

@@ -29,6 +29,16 @@ export const API_TOOLS: Record<string, ToolArguments> = {
   "tomtom-poi-categories": {},
   "tomtom-plan-route": { locations: [{ position: AMSTERDAM }, { position: UTRECHT }] },
   "tomtom-get-traffic": { where: { mode: "within", boundingBox: [4.8, 52.3, 4.95, 52.4] } },
+  // Deprecated: their 1.6.16 contracts.
+  "tomtom-geocode": { query: "Amsterdam" },
+  "tomtom-fuzzy-search": { query: "coffee" },
+  "tomtom-poi-search": { query: "coffee" },
+  "tomtom-nearby": { position: AMSTERDAM, poiCategories: ["CAFE_PUB"] },
+  "tomtom-ev-search": { position: AMSTERDAM },
+  "tomtom-area-search": { query: "cafe", center: AMSTERDAM, radius: 1000 },
+  "tomtom-search-along-route": { origin: AMSTERDAM, destination: UTRECHT, query: "coffee" },
+  "tomtom-routing": { locations: [AMSTERDAM, UTRECHT] },
+  "tomtom-traffic": { bbox: [4.8, 52.3, 4.95, 52.4] },
 };
 
 // Tools that call no TomTom API, or only to draw: their inputs are checked elsewhere.

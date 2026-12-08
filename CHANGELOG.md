@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Deprecated
+- The nine tools 1.7.0 replaced are back, listed and working as they did in 1.6.16: `tomtom-fuzzy-search`, `tomtom-poi-search`, `tomtom-nearby`, `tomtom-area-search`, `tomtom-ev-search`, `tomtom-search-along-route`, `tomtom-geocode`, `tomtom-routing` and `tomtom-traffic`. 1.7.0 removed them in the same release that added their replacements, so a client that hadn't picked up the new tools yet had neither. Each description now starts with "Deprecated: use <tool> instead.", naming its replacement. They'll leave `tools/list` once every platform offers the new tools, and be removed in a later major release.
+- A call to one of them with an input 1.6.12 removed gets the error that says what changed again, instead of the replaced-tool error.
+
 ## [1.7.0] - 2026-12-02
 
 ### Added

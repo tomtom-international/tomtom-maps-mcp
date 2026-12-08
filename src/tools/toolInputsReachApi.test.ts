@@ -59,6 +59,39 @@ const SAMPLES: ToolArguments = {
   minPowerKW: 50,
   maxPowerKW: 150,
   connectors: ["IEC62196Type2CCS"],
+  // The deprecated tools' 1.6.16 inputs.
+  origin: [4.95, 52.35],
+  destination: [5.0, 52.2],
+  bbox: [4.85, 52.32, 4.95, 52.38],
+  extendedPostalCodesFor: "PAD",
+  mapcodes: ["Local"],
+  timeZone: "iana",
+  boundingBox: [4.8, 52.3, 5.0, 52.4],
+  brandSet: "Shell",
+  connectorSet: "IEC62196Type2CCS",
+  connectorTypes: ["IEC62196Type2CCS"],
+  fuelSet: "Diesel",
+  openingHours: "nextSevenDays",
+  typeahead: true,
+  maxFuzzyLevel: 3,
+  minFuzzyLevel: 2,
+  entityTypeSet: "Municipality",
+  // The nextCursor the SDK mints for the results after the first 10
+  cursor: btoa(JSON.stringify({ ofs: 10 })),
+  idxSet: "POI",
+  relatedPois: "all",
+  center: [4.95, 52.35],
+  polygon: [
+    [4.88, 52.36],
+    [4.92, 52.36],
+    [4.92, 52.38],
+    [4.88, 52.38],
+  ],
+  corridorWidth: 500,
+  sectionType: ["toll"],
+  vehicleMaxSpeed: 90,
+  vehicleWeight: 2000,
+  vehicleHeading: 90,
 };
 
 /**
@@ -76,6 +109,24 @@ const COMPANIONS: Record<string, Companion> = {
   "tomtom-get-traffic.where": {
     value: { mode: "within", boundingBox: [4.85, 52.32, 4.95, 52.38] },
   },
+  "tomtom-routing.locations": {
+    value: [
+      [4.95, 52.35],
+      [5.0, 52.2],
+    ],
+  },
+  "tomtom-area-search.polygon": { drop: ["center", "radius"] },
+  "tomtom-area-search.boundingBox": {
+    drop: ["center", "radius"],
+    value: [
+      [4.8, 52.4],
+      [5.0, 52.3],
+    ],
+  },
+  "tomtom-area-search.radius": { value: 2500 },
+  "tomtom-geocode.radius": { with: { position: AMSTERDAM } },
+  "tomtom-fuzzy-search.radius": { with: { position: AMSTERDAM } },
+  "tomtom-poi-search.radius": { with: { position: AMSTERDAM } },
 };
 
 const BOX = [4.85, 52.32, 4.95, 52.38];
@@ -182,6 +233,7 @@ const HANDLER_INPUTS = new Set(["show_ui", "response_detail"]);
 const NOT_SENT: Record<string, string> = {
   "tomtom-poi-categories.filters": "filters the downloaded category list",
   "tomtom-get-traffic.maxResults": "the handler caps the incidents it returns",
+  "tomtom-traffic.maxResults": "the handler caps the incidents it returns",
   "tomtom-plan-route.curves": "the maps-sdk finds curves in the route geometry the API returns",
   "tomtom-plan-route.directions": "lists the guidance every plan-route request asks for",
 };
