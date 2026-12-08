@@ -30,6 +30,7 @@ import {
 } from "./harness/model";
 import {
   judgesItself,
+  keyRefusalIn,
   notMeasuredIn,
   reportFiles,
   SWEEPS_DIR,
@@ -54,10 +55,20 @@ export type Outcome =
   | { recorded: true; status: number | null }
   | { recorded: false; reason: string };
 
+/** Why a capability report says not to run it again: a spent budget or a refused key would recur. */
+function stopReasonIn(artefact: string): string | undefined {
+  const unrun = unrunByBudgetIn(artefact);
+  if (unrun) {
+    return `spent its EVAL_MAX_TOKENS budget with ${unrun} task(s) unrun, which a repeat would spend again`;
+  }
+  const refusal = keyRefusalIn(artefact);
+  return refusal && `stopped: ${refusal}, which a repeat would hit again`;
+}
+
 /**
  * Runs one suite against `target` through `runOnce`, which returns its exit status, once more when it rewrites
  * no `artefact` or, for capability, leaves tasks not measured. A run that spent its token
- * budget is not repeated, since a repeat would spend it again.
+ * budget, or that TomTom refused the key for, is not repeated, since a repeat would hit it again.
  */
 export function runSuite(
   target: Pick<SweepTarget, "label">,
@@ -76,13 +87,8 @@ export function runSuite(
       continue;
     }
     if (suite === "scenarios") return { recorded: true, status };
-    const unrun = unrunByBudgetIn(artefact);
-    if (unrun) {
-      return {
-        recorded: false,
-        reason: `spent its EVAL_MAX_TOKENS budget with ${unrun} task(s) unrun, which a repeat would spend again`,
-      };
-    }
+    const stop = stopReasonIn(artefact);
+    if (stop) return { recorded: false, reason: stop };
     const missing = notMeasuredIn(artefact);
     if (missing === 0) return { recorded: true, status };
     reason =

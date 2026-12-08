@@ -102,8 +102,8 @@ merge it in first, or the difference also holds what landed on `main` since.
   drift in the live APIs cannot land on one target. Scenarios run once per target.
 - **Each run must rewrite its artefact**, or the sweep stops: a run that died early
   would leave the previous run's file to be read as this one's. A run that left
-  tasks not measured runs once more; one that spent its `EVAL_MAX_TOKENS` stops the
-  sweep, since a repeat would spend it again.
+  tasks not measured runs once more; one that spent its `EVAL_MAX_TOKENS`, or that
+  TomTom refused the key for, stops the sweep, since a repeat would hit it again.
 - **`--reuse label=<sweep>`** takes a target's runs from an earlier sweep, valid while
   that checkout, the corpus and the judge are unchanged; the report says they were
   not alternated with the rest.
@@ -211,7 +211,9 @@ side per target.
 
 `summarize()` rolls a run into these; a task that errored or timed out, or whose tool a
 TomTom outage kept from answering, is `notMeasured`, not judged, and left out of every
-denominator. The rejudge leaves such labeled answers out too.
+denominator. The rejudge leaves such labeled answers out too. When TomTom refuses
+`TOMTOM_API_KEY` for a tool call, that task fails unjudged, and the tasks after it are not run:
+the report's `keyRefused` says why.
 
 | Metric | Meaning |
 | --- | --- |

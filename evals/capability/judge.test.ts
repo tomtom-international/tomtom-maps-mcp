@@ -15,7 +15,14 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { type JudgeToolView, judgeView, outageIn, summarize, type TaskResult } from "./judge";
+import {
+  type JudgeToolView,
+  judgeView,
+  keyRefusedIn,
+  outageIn,
+  summarize,
+  type TaskResult,
+} from "./judge";
 
 const result = (overrides: Partial<TaskResult> = {}): TaskResult => ({
   id: "task",
@@ -182,6 +189,60 @@ describe("outageIn", () => {
           "tomtom-plan-route",
           '{"error":"The TomTom service rejected the request: check the inputs."}'
         ),
+      ])
+    ).toBeUndefined();
+  });
+});
+
+describe("keyRefusedIn", () => {
+  const call = (name: string, output: string, status: JudgeToolView["status"] = "failed") => ({
+    name,
+    status,
+    abridged: null,
+    input: "{}",
+    output,
+  });
+
+  it("names the tool TomTom refused the key for, in this tree's words and the 1.6 line's", () => {
+    expect(
+      keyRefusedIn([
+        call("tomtom-geocode", "{}", "ok"),
+        call(
+          "tomtom-plan-route",
+          '{"error":"TomTom rejected the API key as missing or invalid: check the server\'s TOMTOM_API_KEY"}'
+        ),
+      ])
+    ).toBe("tomtom-plan-route");
+    expect(
+      keyRefusedIn([
+        call(
+          "tomtom-traffic",
+          '{"error":"TomTom refused this request for the API key: its account has used up its free requests"}'
+        ),
+      ])
+    ).toBe("tomtom-traffic");
+    expect(
+      keyRefusedIn([
+        call(
+          "tomtom-geocode",
+          '{"error":"Your TomTom API key may be invalid, expired, or missing permissions for this request"}'
+        ),
+      ])
+    ).toBe("tomtom-geocode");
+  });
+
+  it("finds none in an outage, a rejected request, or a call that got through", () => {
+    expect(
+      keyRefusedIn([
+        call(
+          "tomtom-plan-route",
+          '{"error":"The TomTom service is unavailable right now: retry later."}'
+        ),
+        call(
+          "tomtom-geocode",
+          '{"error":"The TomTom service rejected the request: check the inputs."}'
+        ),
+        call("tomtom-traffic", "{}", "ok"),
       ])
     ).toBeUndefined();
   });

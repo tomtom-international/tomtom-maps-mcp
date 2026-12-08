@@ -222,6 +222,23 @@ describe("runSuite", () => {
     });
   });
 
+  it("stops when TomTom refused the key, rather than running it again", () => {
+    const artefact = artefactIn("refused");
+    const runs = writing(
+      artefact,
+      {
+        summary: { notMeasured: 36 },
+        keyRefused: "TomTom refused TOMTOM_API_KEY for tomtom-geocode",
+      },
+      { summary: {} }
+    );
+    expect(runSuite(target, "capability", artefact, runs)).toEqual({
+      recorded: false,
+      reason:
+        "stopped: TomTom refused TOMTOM_API_KEY for tomtom-geocode, which a repeat would hit again",
+    });
+  });
+
   it("stops on a spent budget rather than spending it again", () => {
     const artefact = artefactIn("spent");
     const runs = writing(artefact, { summary: {}, budget: { unrun: ["a", "b"] } }, { summary: {} });

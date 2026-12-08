@@ -55,6 +55,10 @@ export const notMeasuredIn = (reportFile: string): number | null => {
 export const unrunByBudgetIn = (reportFile: string): number =>
   readPartialReport(reportFile)?.budget?.unrun.length ?? 0;
 
+/** Why a just-written report's run stopped on TomTom refusing the API key, if it did. */
+export const keyRefusalIn = (reportFile: string): string | undefined =>
+  readPartialReport(reportFile)?.keyRefused;
+
 /** Whether the judge is the model under test: the same model id, whichever provider serves it. */
 export const judgesItself = (
   agentModelId: string | null | undefined,

@@ -117,6 +117,17 @@ export function outageIn(toolViews: readonly JudgeToolView[]): string | undefine
   return lost?.name;
 }
 
+/** How the server, in this tree and the 1.6 line, words TomTom refusing the API key. */
+const KEY_REFUSED =
+  /TomTom (?:rejected the API key|refused this request for the API key)|TomTom API key may be invalid/;
+
+/**
+ * The tool a call to which TomTom refused for the API key. Every later call would be refused too,
+ * so the rest of the run would measure the key, not the model.
+ */
+export const keyRefusedIn = (toolViews: readonly JudgeToolView[]): string | undefined =>
+  toolViews.find((view) => view.status === "failed" && KEY_REFUSED.test(view.output))?.name;
+
 /** One row of the capability report. */
 export interface TaskResult {
   id: string;
@@ -270,6 +281,8 @@ export interface CapabilityReport {
   taskFilter?: string[];
   /** Present on a run capped by `EVAL_MAX_TOKENS`; `unrun` lists the tasks the cap skipped. */
   budget?: { maxTokens: number; spentTokens: number; unrun: string[] };
+  /** Why the run stopped early, when TomTom refused the API key; the tasks after it did not run. */
+  keyRefused?: string;
   summary: ReturnType<typeof summarize>;
   /** The metrics from the judge's answers to the review form; absent on older reports. */
   metrics?: Metrics;

@@ -67,6 +67,7 @@ import {
   type CapabilityReport,
   type JudgeToolView,
   judgeView,
+  keyRefusedIn,
   outageIn,
   summarize,
   type TaskResult,
@@ -149,6 +150,13 @@ const MAX_TOKENS = maxTokensOf(process.env.EVAL_MAX_TOKENS);
 
 let spentTokens = 0;
 const unrunByBudget: string[] = [];
+
+/**
+ * Set once TomTom refuses the API key: the tasks after it are not run, their tools would fail too.
+ * Read from each task's tool results rather than probed before the run, so it also catches a key
+ * that runs out mid-run, and needs no list of TomTom APIs kept in step with the tools.
+ */
+let keyRefusal: string | undefined;
 
 /**
  * `EVAL_TRANSPORT=stdio` runs every task against a real `bin/tomtom-mcp.js`
@@ -386,6 +394,23 @@ function skipOnceBudgetSpent(task: CapabilityTask, context: TestContext): void {
   context.skip(reason);
 }
 
+/** Records `task` as not measured, and fails it, when TomTom refused the API key for one of its calls. */
+function failOnKeyRefused(task: CapabilityTask, run: AgentRun): void {
+  const tool = keyRefusedIn(judgeView(run.toolCalls));
+  if (!tool) return;
+  keyRefusal = `TomTom refused TOMTOM_API_KEY for ${tool}`;
+  pushNotMeasured(task, `not judged: ${keyRefusal}`);
+  throw new Error(`${keyRefusal}, so the remaining tasks are not run: fix the key and run again.`);
+}
+
+/** Records `task` as not measured, and skips it, once TomTom has refused the API key. */
+function skipOnceKeyRefused(task: CapabilityTask, context: TestContext): void {
+  if (!keyRefusal) return;
+  const reason = `not run: ${keyRefusal}`;
+  pushNotMeasured(task, reason);
+  context.skip(reason);
+}
+
 /** Rejects when `signal` aborts, for a step such as an oracle that takes no signal itself. */
 const untilAborted = <T>(promise: Promise<T>, signal: AbortSignal): Promise<T> =>
   Promise.race([
@@ -442,6 +467,7 @@ describe.skipIf(!MODEL || !HAS_TOMTOM_KEY)(
         ...(MAX_TOKENS && {
           budget: { maxTokens: MAX_TOKENS, spentTokens, unrun: unrunByBudget },
         }),
+        keyRefused: keyRefusal,
         summary,
         metrics,
         results,
@@ -487,10 +513,12 @@ describe.skipIf(!MODEL || !HAS_TOMTOM_KEY)(
 
     it.for(TASKS)("[$expected/$capability] $id", async (task, context) => {
       skipOnceBudgetSpent(task, context);
+      skipOnceKeyRefused(task, context);
       const abortSignal = AbortSignal.timeout(TASK_BUDGET_MS);
       const upstreamBefore = session?.upstreamRequests() ?? 0;
       const run = await runConversation(task, abortSignal).catch(recordNotMeasured(task));
       const upstreamRequests = session && session.upstreamRequests() - upstreamBefore;
+      failOnKeyRefused(task, run);
 
       // Recomputed after the run, so the oracle's own requests are not the agent's.
       const reference =
