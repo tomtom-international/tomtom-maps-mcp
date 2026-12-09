@@ -37,7 +37,7 @@ import {
   isCountry,
   type LookupOptions,
 } from "../../../services/search/searchService";
-import { toBBox } from "../../../services/shared/sdkInputs";
+import { splitList, toBBox } from "../../../services/shared/sdkInputs";
 import { IncorrectError } from "../../../types/types";
 import { failureMessage } from "../../../utils/apiErrorHandler";
 import { logger } from "../../../utils/logger";
@@ -352,10 +352,7 @@ const DEFAULT_NEARBY_RADIUS_METERS = 1000;
  * so a global index does not answer in the wrong country.
  */
 export const splitNamedQuery = (query: string): { subject: string; area?: string } => {
-  const parts = query
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
+  const parts = splitList(query) ?? [];
   return parts.length < 2
     ? { subject: parts[0] ?? "" }
     : { subject: parts[0], area: parts.slice(1).join(", ") };

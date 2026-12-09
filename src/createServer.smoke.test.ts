@@ -40,11 +40,13 @@ describe("createServer wiring", () => {
     const server = await createServer();
     // Derived from the registry, not guessed from the name: a `tomtom-get-*`
     // prefix would count `tomtom-get-traffic` as app-internal.
-    const appOnly = new Set(
-      TOOL_ENTRIES.filter((entry) => entry.visibility === "app").map((entry) => entry.name)
+    const unlisted = new Set(
+      TOOL_ENTRIES.filter((entry) => entry.visibility === "app" || entry.deprecated?.hidden).map(
+        (entry) => entry.name
+      )
     );
     const agentVisible = registeredNames(server)
-      .filter((name) => !appOnly.has(name))
+      .filter((name) => !unlisted.has(name))
       .sort();
 
     // Spelled out rather than derived, so a tool silently appearing in or

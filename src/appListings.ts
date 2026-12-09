@@ -40,6 +40,19 @@ const TOOLS_LIST: Record<string, Listing> = {
   "tomtom-data-viz": { app: DATA_VIZ, showUi: true, uiOnly: true },
 };
 
+/** Tools left out of tools/list that a call by name still runs. */
+export const HIDDEN_TOOLS = [
+  "tomtom-area-search",
+  "tomtom-ev-search",
+  "tomtom-fuzzy-search",
+  "tomtom-geocode",
+  "tomtom-nearby",
+  "tomtom-poi-search",
+  "tomtom-routing",
+  "tomtom-search-along-route",
+  "tomtom-traffic",
+];
+
 const ROWS = Object.entries(TOOLS_LIST);
 
 export const UI_ONLY_TOOLS = ROWS.filter(([, row]) => row === "app-only" || row.uiOnly).map(

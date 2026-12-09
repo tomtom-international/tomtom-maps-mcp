@@ -59,6 +59,8 @@ import {
   DATA_VIZ_SSRF_CASES,
   DISCOVER_SCOPE_CASES,
   RETIRED_TOOL_CASE,
+  HIDDEN_TOOL_CASE,
+  checkHiddenToolResult,
   checkDiscoverResponse,
   checkLocateResponse,
   checkRetiredToolError,
@@ -881,6 +883,17 @@ async function main() {
       const retired = await client.callTool({ name: RETIRED_TOOL_CASE.name, arguments: {} });
       const problem = checkRetiredToolError(retired.isError, retired.content?.[0]?.text, RETIRED_TOOL_CASE);
       results.addResult('retired-tools', RETIRED_TOOL_CASE.name, problem ? 'FAIL' : 'PASS', problem ?? `names ${RETIRED_TOOL_CASE.replacement}`);
+
+      console.log('\nHIDDEN TOOLS');
+      console.log('-'.repeat(40));
+      const { tools: listedTools } = await client.listTools();
+      const hidden = await client.callTool({ name: HIDDEN_TOOL_CASE.name, arguments: HIDDEN_TOOL_CASE.arguments });
+      const hiddenProblem = checkHiddenToolResult(
+        Boolean(hidden.isError),
+        hidden.content?.[0]?.text,
+        listedTools.map((tool) => tool.name)
+      );
+      results.addResult('hidden-tools', HIDDEN_TOOL_CASE.name, hiddenProblem ? 'FAIL' : 'PASS', hiddenProblem ?? 'unlisted, and answers a call');
 
       // A schema rejection throws over stdio; the cases read it as an error result.
       const call = async (name, args) => {

@@ -160,7 +160,7 @@ misleads or the model picked wrong.
 - **Each scenario runs against every configured model**, and is scored on its first
   attempt; a pass on a retry counts as flaky.
 - **On the legacy surface** an expectation is translated by `harness/surfaces.ts`
-  onto the tools the expected one replaced (from `RETIRED_TOOLS`), the order and
+  onto the tools the expected one replaced (the deprecated tools' `replacedBy`), the order and
   argument checks are off, and the number is a tool family match. A scenario
   expecting a tool the target lacks is left out of the denominator, and a
   prohibition the consolidation made unsatisfiable is dropped and recorded.

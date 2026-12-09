@@ -24,6 +24,9 @@ import { isRecord } from "../utils/record";
 import { CONTRACT_CHANGES, contractChangeFor } from "./contractChanges";
 import { RETIRED_TOOLS } from "./retiredTools";
 
+// tools/list lists every registered tool here, the hidden ones included.
+vi.mock("./hiddenTools", () => ({ leaveHiddenToolsUnlisted: () => {} }));
+
 vi.mock("../services/search/searchService", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../services/search/searchService")>()),
   fetchPOICategories: async () => ({ poiCategories: [{ id: 9379, name: "Bar" }] }),
@@ -101,6 +104,20 @@ describe("contractChangeFor", () => {
         timeZone: "iana",
       })?.inputs
     ).toEqual(["limit", "countries", "extendedPostalCodesFor", "mapcodes", "timeZone"]);
+  });
+
+  it("names the tools that replace a deprecated tool, and only for a deprecated tool", () => {
+    const text = (match: ReturnType<typeof contractChangeFor>) => {
+      expect(match).toBeDefined();
+      return (match?.result.content[0] as { text: string } | undefined)?.text;
+    };
+
+    expect(text(contractChangeFor("tomtom-geocode", { query: "Dam", ofs: 10 }))).toContain(
+      "Deprecated: use tomtom-locate-place instead."
+    );
+    expect(
+      text(contractChangeFor("tomtom-reverse-geocode", { position: [4.9, 52.37], limit: 5 }))
+    ).not.toContain("Deprecated:");
   });
 
   it("matches a nested input the schema no longer accepts", () => {

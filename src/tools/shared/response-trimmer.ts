@@ -200,10 +200,9 @@ function trimFeatureCollectionMetadata(resp: Record<string, unknown>): void {
 
 /**
  * SDK route section types that are map-rendering data with no actionable
- * information for an agent once the coordinates are gone, or that the route
- * analysis summarises.
+ * information for an agent once the coordinates are gone.
  */
-export const ROUTE_SECTIONS_TO_STRIP: readonly string[] = [
+export const MAP_RENDERING_SECTIONS: readonly string[] = [
   "roadShields",
   "speedLimit",
   "urban",
@@ -211,6 +210,11 @@ export const ROUTE_SECTIONS_TO_STRIP: readonly string[] = [
   "lowEmissionZone",
   "pedestrian",
   "vehicleRestricted",
+];
+
+/** The map-rendering section types, and those the route analysis summarises. */
+export const ROUTE_SECTIONS_TO_STRIP: readonly string[] = [
+  ...MAP_RENDERING_SECTIONS,
   "country",
   "importantRoadStretch",
   "distinct",
@@ -223,14 +227,14 @@ const SECTION_POINT_REFS = ["id", ...POINT_INDEX_KEYS];
 
 /**
  * Trim SDK route sections ({ leg: [...], traffic: [...], ... }) in place:
- *   - drops the map-rendering section types (ROUTE_SECTIONS_TO_STRIP);
+ *   - drops the section types `toStrip` names;
  *   - removes point references (id, startPointIndex, endPointIndex) from every entry;
  *   - removes `tec` from traffic sections, which repeats `categories` as codes.
  * Entries left empty (e.g. motorway, which only has point references) are dropped,
  * then section types left without entries.
  */
-function trimRouteSections(sections: Record<string, unknown>): void {
-  for (const key of ROUTE_SECTIONS_TO_STRIP) {
+function trimRouteSections(sections: Record<string, unknown>, toStrip: readonly string[]): void {
+  for (const key of toStrip) {
     delete sections[key];
   }
   for (const [key, value] of Object.entries(sections)) {
@@ -251,10 +255,14 @@ function trimRouteSections(sections: Record<string, unknown>): void {
  * SDK format (GeoJSON FeatureCollection):
  *   - features[].geometry.coordinates (full route polyline)
  *   - features[].bbox, properties.guidance, properties.progress
- *   - properties.sections: see trimRouteSections
+ *   - properties.sections: see trimRouteSections, which drops the types `sectionsToStrip` names
  * `perRoute[i]` is merged into the properties of route `i`.
  */
-export function trimRoutingResponse(response: unknown, perRoute: readonly object[] = []): unknown {
+export function trimRoutingResponse(
+  response: unknown,
+  perRoute: readonly object[] = [],
+  sectionsToStrip: readonly string[] = ROUTE_SECTIONS_TO_STRIP
+): unknown {
   if (!response) return response;
   const resp = response as Record<string, unknown>;
 
@@ -275,7 +283,7 @@ export function trimRoutingResponse(response: unknown, perRoute: readonly object
         delete props.progress;
         const sections = props.sections as Record<string, unknown> | undefined;
         if (sections && typeof sections === "object") {
-          trimRouteSections(sections);
+          trimRouteSections(sections, sectionsToStrip);
         }
         Object.assign(props, perRoute[index]);
       }

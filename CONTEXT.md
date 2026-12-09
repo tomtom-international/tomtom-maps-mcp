@@ -21,6 +21,9 @@ The part of a tool result that reaches the model, measured in tokens. It is paid
 
 ## Tool surface
 
+**Deprecated tool**
+A registered tool whose row in the tool registry (`src/tools/tool-registry.ts`) has `deprecated: { replacedBy }`: it still runs, and its description starts "Deprecated: use `<tool>` instead." A **hidden** one (`hidden: true`) is left out of tools/list, so the model no longer sees it, but a call that names it still runs it. A major release retires it ([ADR 0013](docs/adr/0013-replaced-tools-are-deprecated-first.md)).
+
 **Retired tool**
 A tool name a release listed that the server no longer registers, kept in `RETIRED_TOOLS` (`src/tools/retiredTools.ts`). It is never listed, and a call to it gets an error naming the tools that replace it ([ADR 0010](docs/adr/0010-retired-tool-names-answer.md)).
 

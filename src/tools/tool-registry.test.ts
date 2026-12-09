@@ -21,7 +21,14 @@ import { object, safeParse, toJSONSchema } from "zod";
 import { tomtomLocatePlaceSchema } from "../schemas/search/discoverPlacesSchema";
 import { discoverPlacesHandler } from "./services/discover-places";
 import { type ToolEntry, toolEntry } from "./shared/tool-entry";
-import { DEFAULT_TOOLS, getDefaultToolPrompts, TOOL_ENTRIES, TOOL_NAMES } from "./tool-registry";
+import {
+  DEFAULT_TOOLS,
+  deprecationNotice,
+  getDefaultToolPrompts,
+  HIDDEN_TOOL_NAMES,
+  TOOL_ENTRIES,
+  TOOL_NAMES,
+} from "./tool-registry";
 
 const entryNamed = (name: string): ToolEntry | undefined =>
   TOOL_ENTRIES.find((entry) => entry.name === name);
@@ -90,7 +97,9 @@ describe("TOOL_ENTRIES", () => {
       "tomtom-get-app-data",
       "tomtom-report-app-status",
     ]);
-    expect(DEFAULT_TOOLS).toHaveLength(TOOL_ENTRIES.length - hidden.length);
+    expect(DEFAULT_TOOLS).toHaveLength(
+      TOOL_ENTRIES.length - hidden.length - HIDDEN_TOOL_NAMES.size
+    );
     expect(DEFAULT_TOOLS.map((entry) => entry.name)).not.toContain("tomtom-get-app-data");
   });
 });
@@ -110,12 +119,66 @@ describe("getDefaultToolPrompts", () => {
   });
 });
 
+describe("deprecated tools", () => {
+  const deprecated = TOOL_ENTRIES.filter((entry) => entry.deprecated);
+
+  it("keeps the tools release 1.7.0 replaced, until their replacements are offered everywhere", () => {
+    expect(deprecated.map((entry) => entry.name).sort()).toEqual([
+      "tomtom-area-search",
+      "tomtom-ev-search",
+      "tomtom-fuzzy-search",
+      "tomtom-geocode",
+      "tomtom-nearby",
+      "tomtom-poi-search",
+      "tomtom-routing",
+      "tomtom-search-along-route",
+      "tomtom-traffic",
+    ]);
+  });
+
+  it.each(deprecated.map((entry) => [entry.name, entry] as const))(
+    "%s starts its description by naming its replacements",
+    (_name, entry) => {
+      expect(
+        entry.description.startsWith(`${deprecationNotice(entry.deprecated?.replacedBy ?? [])} `)
+      ).toBe(true);
+    }
+  );
+
+  it.each(deprecated.map((entry) => [entry.name, entry] as const))(
+    "%s is replaced by listed tools that are not deprecated themselves",
+    (_name, entry) => {
+      for (const name of entry.deprecated?.replacedBy ?? []) {
+        const replacement = entryNamed(name);
+        expect(replacement, name).toBeDefined();
+        expect(replacement?.deprecated, name).toBeUndefined();
+        expect(DEFAULT_TOOLS, name).toContain(replacement);
+      }
+    }
+  );
+
+  it("hides every deprecated tool, and only those, from tools/list", () => {
+    expect([...HIDDEN_TOOL_NAMES].sort()).toEqual(deprecated.map((entry) => entry.name).sort());
+  });
+
+  it("reads 'Deprecated: use <tool> instead.', as the MCP tool lifecycle words it", () => {
+    expect(deprecationNotice(["tomtom-plan-route"])).toBe(
+      "Deprecated: use tomtom-plan-route instead."
+    );
+    expect(deprecationNotice(["tomtom-discover-places", "tomtom-locate-place"])).toBe(
+      "Deprecated: use tomtom-discover-places or tomtom-locate-place instead."
+    );
+  });
+});
+
 describe("tool descriptions", () => {
   // A dangling name is worse than a vague description: it is a confident
   // instruction to do something impossible.
   it("never points at a tool that does not exist, in its description or its parameters", () => {
-    const known = new Set<string>(TOOL_NAMES);
+    // A listed tool may name only listed tools: the model never sees a hidden one.
+    const listed = new Set<string>(TOOL_NAMES.filter((name) => !HIDDEN_TOOL_NAMES.has(name)));
     for (const entry of TOOL_ENTRIES) {
+      const known = entry.deprecated?.hidden ? new Set<string>(TOOL_NAMES) : listed;
       const params = JSON.stringify(
         toJSONSchema(object(entry.inputSchema), { unrepresentable: "any", io: "input" })
       );

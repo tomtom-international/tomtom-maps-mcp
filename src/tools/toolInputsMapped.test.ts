@@ -15,6 +15,7 @@
  */
 
 import { describe, expectTypeOf, it } from "vitest";
+import type * as Deprecated from "../schemas/deprecated/deprecatedSchemas";
 import type { DynamicMapParams } from "../schemas/map/dynamicMapSchema";
 import type { PlanRouteParams } from "../schemas/routing/planRouteSchema";
 import type {
@@ -23,6 +24,8 @@ import type {
 } from "../schemas/search/discoverPlacesSchema";
 import type { ReverseGeocodeSearchParams } from "../schemas/search/searchSchema";
 import type { GetTrafficParams } from "../schemas/traffic/trafficSchema";
+import type { RouteOptions as DeprecatedRouteOptions } from "../services/deprecated/routingService";
+import type * as DeprecatedSearch from "../services/deprecated/searchService";
 import type { RouteOptions } from "../services/routing/routingService";
 import type {
   FuzzySearchOptions,
@@ -88,5 +91,35 @@ describe("every tool input is mapped", () => {
   it("locate place", () => {
     // The handler resolves `where` to a scope.
     expectTypeOf<Unmapped<LocatePlaceParams, LookupOptions, "query" | "where">>().toBeNever();
+  });
+
+  it("deprecated tools", () => {
+    expectTypeOf<
+      Unmapped<Deprecated.GeocodeSearchParams, DeprecatedSearch.GeocodeOptions, "query">
+    >().toBeNever();
+    expectTypeOf<
+      Unmapped<Deprecated.FuzzySearchParams, DeprecatedSearch.FuzzySearchOptions, "query">
+    >().toBeNever();
+    expectTypeOf<
+      Unmapped<Deprecated.PoiSearchParams, DeprecatedSearch.PoiSearchOptions, "query">
+    >().toBeNever();
+    expectTypeOf<
+      Unmapped<Deprecated.NearbySearchParams, DeprecatedSearch.NearbySearchOptions, "position">
+    >().toBeNever();
+    expectTypeOf<
+      Unmapped<Deprecated.AreaSearchParams, DeprecatedSearch.AreaSearchOptions>
+    >().toBeNever();
+    expectTypeOf<
+      Unmapped<Deprecated.EvSearchParams, DeprecatedSearch.EVSearchOptions>
+    >().toBeNever();
+    expectTypeOf<
+      Unmapped<Deprecated.SearchAlongRouteParams, DeprecatedSearch.SearchAlongRouteOptions>
+    >().toBeNever();
+    expectTypeOf<
+      Unmapped<Deprecated.RoutingParams, DeprecatedRouteOptions, "locations">
+    >().toBeNever();
+    expectTypeOf<
+      Unmapped<Deprecated.TrafficParams, TrafficIncidentsOptions, "bbox" | "maxResults">
+    >().toBeNever();
   });
 });

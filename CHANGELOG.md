@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Deprecated
+- The nine tools 1.7.0 replaced can be called again, with their 1.6.16 inputs and results: `tomtom-fuzzy-search`, `tomtom-poi-search`, `tomtom-nearby`, `tomtom-area-search`, `tomtom-ev-search`, `tomtom-search-along-route`, `tomtom-geocode`, `tomtom-routing` and `tomtom-traffic`. 1.7.0 removed them in the same release that added their replacements, so an integration that called them by name broke with no time to move. Only `tomtom-traffic`'s `incidentSummary` differs from 1.6.16, in the current, larger format. They aren't in `tools/list`, so a model only sees the new tools, and they'll be removed in a later major release.
+- A call to one of them with an input 1.6.12 removed gets the error that says what changed again, instead of the replaced-tool error.
+
 ## [1.7.0] - 2026-12-02
 
 ### Added

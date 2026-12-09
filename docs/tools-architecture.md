@@ -73,7 +73,7 @@ Consequences worth internalising:
 4. **Clients without app support degrade to text.** They get the trimmed
    projection and no `_meta`.
 
-### Why four tools are hidden from the model
+### Why four tools are app-only
 
 `tomtom-get-api-key`, `tomtom-get-app-config`, `tomtom-get-app-data` and
 `tomtom-report-app-status` exist *only* to serve the apps. They are registered
