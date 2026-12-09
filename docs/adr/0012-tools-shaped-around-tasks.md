@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-10-30
+- Amended by: [0013](0013-replaced-tools-are-deprecated-first.md)
 
 ## Context
 

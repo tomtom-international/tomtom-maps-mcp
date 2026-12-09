@@ -120,7 +120,7 @@ describe("getDefaultToolPrompts", () => {
 });
 
 describe("deprecated tools", () => {
-  const deprecated = TOOL_ENTRIES.filter((entry) => entry.replacedBy);
+  const deprecated = TOOL_ENTRIES.filter((entry) => entry.deprecated);
 
   it("keeps the tools release 1.7.0 replaced, until their replacements are offered everywhere", () => {
     expect(deprecated.map((entry) => entry.name).sort()).toEqual([
@@ -139,19 +139,19 @@ describe("deprecated tools", () => {
   it.each(deprecated.map((entry) => [entry.name, entry] as const))(
     "%s starts its description by naming its replacements",
     (_name, entry) => {
-      expect(entry.description.startsWith(`${deprecationNotice(entry.replacedBy ?? [])} `)).toBe(
-        true
-      );
+      expect(
+        entry.description.startsWith(`${deprecationNotice(entry.deprecated?.replacedBy ?? [])} `)
+      ).toBe(true);
     }
   );
 
   it.each(deprecated.map((entry) => [entry.name, entry] as const))(
     "%s is replaced by listed tools that are not deprecated themselves",
     (_name, entry) => {
-      for (const name of entry.replacedBy ?? []) {
+      for (const name of entry.deprecated?.replacedBy ?? []) {
         const replacement = entryNamed(name);
         expect(replacement, name).toBeDefined();
-        expect(replacement?.replacedBy, name).toBeUndefined();
+        expect(replacement?.deprecated, name).toBeUndefined();
         expect(DEFAULT_TOOLS, name).toContain(replacement);
       }
     }
@@ -178,7 +178,7 @@ describe("tool descriptions", () => {
     // A listed tool may name only listed tools: the model never sees a hidden one.
     const listed = new Set<string>(TOOL_NAMES.filter((name) => !HIDDEN_TOOL_NAMES.has(name)));
     for (const entry of TOOL_ENTRIES) {
-      const known = entry.hidden ? new Set<string>(TOOL_NAMES) : listed;
+      const known = entry.deprecated?.hidden ? new Set<string>(TOOL_NAMES) : listed;
       const params = JSON.stringify(
         toJSONSchema(object(entry.inputSchema), { unrepresentable: "any", io: "input" })
       );

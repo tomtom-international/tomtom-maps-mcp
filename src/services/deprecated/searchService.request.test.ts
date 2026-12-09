@@ -24,6 +24,7 @@ import {
   searchAlongRoute,
   searchEVStations,
   searchInArea,
+  searchNearby,
   toSearchArea,
 } from "./searchService";
 
@@ -60,6 +61,41 @@ describe("deprecated search service request parameters", () => {
   ])("rejects a %s of %s before calling the API", async (field, level) => {
     await expect(fuzzySearch("coffee", { [field]: level })).rejects.toThrow(
       "A fuzzy level is a whole number from 1 to 4"
+    );
+    expect(requests).toHaveLength(0);
+  });
+
+  const position: [number, number] = [4.89707, 52.377956];
+
+  it("sends the EV search minimum power to the API", async () => {
+    const url = await lastRequest(() => searchEVStations({ position, minPowerKW: 150 }));
+
+    expect(url.searchParams.get("minPowerKW")).toBe("150");
+  });
+
+  it.each([
+    ["fuzzy search", () => fuzzySearch("charger", { minPowerKW: 50, maxPowerKW: 150 })],
+    ["POI search", () => poiSearch("charger", { minPowerKW: 50, maxPowerKW: 150 })],
+    ["nearby search", () => searchNearby(position, { minPowerKW: 50, maxPowerKW: 150 })],
+  ])("sends each power bound from %s to its own parameter", async (_name, run) => {
+    const url = await lastRequest(run);
+
+    expect(url.searchParams.get("minPowerKW")).toBe("50");
+    expect(url.searchParams.get("maxPowerKW")).toBe("150");
+  });
+
+  it("sends each fuzzy level to its own parameter", async () => {
+    const url = await lastRequest(() =>
+      fuzzySearch("coffee", { minFuzzyLevel: 1, maxFuzzyLevel: 3 })
+    );
+
+    expect(url.searchParams.get("minFuzzyLevel")).toBe("1");
+    expect(url.searchParams.get("maxFuzzyLevel")).toBe("3");
+  });
+
+  it("rejects a nearby search without poiCategories or a POI filter before calling the API", async () => {
+    await expect(searchNearby(position)).rejects.toThrow(
+      "Nearby search needs poiCategories or a POI filter"
     );
     expect(requests).toHaveLength(0);
   });

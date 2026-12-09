@@ -89,7 +89,7 @@ const app = (category: ToolAppCategory, appName: string): ToolApp => ({
 /** The app for every tool whose result is places, routes or a search area. */
 const PLACES_AND_ROUTES_APP = app("map", "places-and-routes");
 
-/** The sentence a deprecated tool's description starts with, naming its `replacedBy`. */
+/** The sentence a deprecated tool's description starts with, naming its replacements. */
 export const deprecationNotice = (replacedBy: readonly string[]): string =>
   `Deprecated: use ${replacedBy.join(" or ")} instead.`;
 
@@ -365,8 +365,7 @@ export const TOOL_REGISTRY = [
   toolEntry({
     name: "tomtom-geocode",
     title: "TomTom Geocode",
-    replacedBy: ["tomtom-locate-place"],
-    hidden: true,
+    deprecated: { replacedBy: ["tomtom-locate-place"], hidden: true },
     description: `${deprecationNotice(["tomtom-locate-place"])} Convert street addresses to coordinates.`,
     inputSchema: tomtomGeocodeSearchSchema,
     handler: geocodeHandler,
@@ -375,8 +374,7 @@ export const TOOL_REGISTRY = [
   toolEntry({
     name: "tomtom-fuzzy-search",
     title: "TomTom Fuzzy Search",
-    replacedBy: ["tomtom-discover-places", "tomtom-locate-place"],
-    hidden: true,
+    deprecated: { replacedBy: ["tomtom-discover-places", "tomtom-locate-place"], hidden: true },
     description:
       `${deprecationNotice(["tomtom-discover-places", "tomtom-locate-place"])} ` +
       "Typo-tolerant search for addresses, points of interest, and geographies.",
@@ -387,8 +385,7 @@ export const TOOL_REGISTRY = [
   toolEntry({
     name: "tomtom-poi-search",
     title: "TomTom POI Search",
-    replacedBy: ["tomtom-discover-places"],
-    hidden: true,
+    deprecated: { replacedBy: ["tomtom-discover-places"], hidden: true },
     description:
       `${deprecationNotice(["tomtom-discover-places"])} ` +
       "Search for a specific business or POI by name, or browse an entire POI category. Best for finding a known place (e.g. 'Starbucks') or listing all businesses of a type (e.g. the 'ITALIAN_RESTAURANT' category code from tomtom-poi-categories). Supports optional location bias but does not constrain results to a strict geographic boundary — tomtom-area-search does that.",
@@ -399,8 +396,7 @@ export const TOOL_REGISTRY = [
   toolEntry({
     name: "tomtom-nearby",
     title: "TomTom Nearby Search",
-    replacedBy: ["tomtom-discover-places"],
-    hidden: true,
+    deprecated: { replacedBy: ["tomtom-discover-places"], hidden: true },
     description:
       `${deprecationNotice(["tomtom-discover-places"])} ` +
       "Find places of a kind close to a specific point. Best for 'what's around here?' queries when you have exact coordinates (lat/lon). Needs poiCategories, or a brand, fuel, connector or charging-power filter. Returns results sorted by distance. Use tomtom-area-search instead when the search area is a polygon or bounding box rather than a simple radius.",
@@ -411,8 +407,7 @@ export const TOOL_REGISTRY = [
   toolEntry({
     name: "tomtom-area-search",
     title: "TomTom Area Search",
-    replacedBy: ["tomtom-discover-places", "tomtom-locate-place"],
-    hidden: true,
+    deprecated: { replacedBy: ["tomtom-discover-places", "tomtom-locate-place"], hidden: true },
     description:
       `${deprecationNotice(["tomtom-discover-places", "tomtom-locate-place"])} ` +
       "Find all POIs within a strict geographic boundary — polygon, bounding box, or circle. Use this when the search must be confined to a specific region (e.g. 'restaurants inside Westminster', 'hotels within this polygon'). Unlike tomtom-nearby (radius from a point) or tomtom-poi-search (location bias), this tool guarantees results are inside the defined geometry. " +
@@ -424,8 +419,7 @@ export const TOOL_REGISTRY = [
   toolEntry({
     name: "tomtom-ev-search",
     title: "TomTom EV Charging Search",
-    replacedBy: ["tomtom-discover-places"],
-    hidden: true,
+    deprecated: { replacedBy: ["tomtom-discover-places"], hidden: true },
     description:
       `${deprecationNotice(["tomtom-discover-places"])} ` +
       "Find EV charging stations with their connector types and power levels. Results carry no real-time charger availability.",
@@ -436,8 +430,7 @@ export const TOOL_REGISTRY = [
   toolEntry({
     name: "tomtom-search-along-route",
     title: "TomTom Search Along Route",
-    replacedBy: ["tomtom-discover-places"],
-    hidden: true,
+    deprecated: { replacedBy: ["tomtom-discover-places"], hidden: true },
     description:
       `${deprecationNotice(["tomtom-discover-places"])} ` +
       "Find points of interest (restaurants, gas stations, hotels, etc.) along a route corridor. Calculates the route between origin and destination, then searches for POIs within a configurable distance from the route. " +
@@ -449,8 +442,7 @@ export const TOOL_REGISTRY = [
   toolEntry({
     name: "tomtom-routing",
     title: "TomTom Routing",
-    replacedBy: ["tomtom-plan-route"],
-    hidden: true,
+    deprecated: { replacedBy: ["tomtom-plan-route"], hidden: true },
     description:
       `${deprecationNotice(["tomtom-plan-route"])} ` +
       "Calculate optimal routes through an ordered list of locations [origin, ...stops, destination]. The primary tool for directions, routes, travel time, or distance between places — whether a simple A-to-B or a multi-stop itinerary (e.g. 'route from Amsterdam to Berlin', 'drive from A to B via C and D'). Returns distance, travel time and traffic delay, with a summary per leg. Turn-by-turn instructions are not available. " +
@@ -462,8 +454,7 @@ export const TOOL_REGISTRY = [
   toolEntry({
     name: "tomtom-traffic",
     title: "TomTom Traffic",
-    replacedBy: ["tomtom-get-traffic"],
-    hidden: true,
+    deprecated: { replacedBy: ["tomtom-get-traffic"], hidden: true },
     description:
       `${deprecationNotice(["tomtom-get-traffic"])} ` +
       "Find traffic incidents in an area. The primary tool for questions about traffic, accidents, road closures, congestion, or dangerous road conditions. " +
@@ -475,7 +466,7 @@ export const TOOL_REGISTRY = [
   }),
 
   // ---------------------------------------------------------------------------
-  // App-internal (hidden from the model)
+  // App-only: for the app, never the model
   // ---------------------------------------------------------------------------
   toolEntry({
     name: "tomtom-get-api-key",
@@ -534,12 +525,12 @@ export const TOOL_ENTRIES: readonly ToolEntry[] = TOOL_REGISTRY;
 
 /** The tools the model sees: every listed tool but the app-internal plumbing. */
 export const DEFAULT_TOOLS: readonly ToolEntry[] = TOOL_ENTRIES.filter(
-  (entry) => entry.visibility !== "app" && !entry.hidden
+  (entry) => entry.visibility !== "app" && !entry.deprecated?.hidden
 );
 
 /** The names tools/list leaves out, though a call that names one still runs it. */
 export const HIDDEN_TOOL_NAMES: ReadonlySet<string> = new Set(
-  TOOL_ENTRIES.filter((entry) => entry.hidden).map((entry) => entry.name)
+  TOOL_ENTRIES.filter((entry) => entry.deprecated?.hidden).map((entry) => entry.name)
 );
 
 /**

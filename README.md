@@ -280,7 +280,7 @@ These tools were replaced in 1.7.0. They aren't listed, so a model doesn't see t
 Every data tool returns the model a trimmed projection and, in the same result's
 `_meta`, the data its MCP app draws client-side. The server
 keeps none of it. See [docs/tools-architecture.md](./docs/tools-architecture.md)
-for the full round trip, and why four tools are hidden from the model.
+for the full round trip, and why four tools are app-only.
 
 A tool that was removed or renamed isn't listed, but calling it by name returns an error that names the tool to use instead and how its inputs map, or says why none does. The error's `details` hold the tool, the last release that listed it, and `replacedBy`: the replacements your client is offered.
 

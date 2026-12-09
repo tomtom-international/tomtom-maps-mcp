@@ -18,6 +18,7 @@ import { IncorrectError } from "../types/types";
 import { isRecord } from "../utils/record";
 import { errorResult } from "./shared/response-trimmer";
 import type { ToolResponse } from "./shared/tool-entry";
+import { deprecationNotice, TOOL_ENTRIES } from "./tool-registry";
 
 /**
  * An argument that shows the call is on the previous contract.
@@ -212,11 +213,16 @@ export function contractChangeFor(
     .filter((trigger) => triggerMatches(args, trigger))
     .map((trigger) => trigger.path);
   if (inputs.length === 0) return undefined;
+  // A deprecated tool's answer also names the tools to move to.
+  const deprecated = TOOL_ENTRIES.find((entry) => entry.name === name)?.deprecated;
+  const message = deprecated
+    ? `${change.message} ${deprecationNotice(deprecated.replacedBy)}`
+    : change.message;
   return {
     lastRelease: change.lastRelease,
     inputs,
     result: errorResult(
-      new IncorrectError(change.message, { tool: name, lastRelease: change.lastRelease, inputs })
+      new IncorrectError(message, { tool: name, lastRelease: change.lastRelease, inputs })
     ),
   };
 }

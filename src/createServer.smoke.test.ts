@@ -41,7 +41,7 @@ describe("createServer wiring", () => {
     // Derived from the registry, not guessed from the name: a `tomtom-get-*`
     // prefix would count `tomtom-get-traffic` as app-internal.
     const unlisted = new Set(
-      TOOL_ENTRIES.filter((entry) => entry.visibility === "app" || entry.hidden).map(
+      TOOL_ENTRIES.filter((entry) => entry.visibility === "app" || entry.deprecated?.hidden).map(
         (entry) => entry.name
       )
     );

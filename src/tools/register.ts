@@ -82,7 +82,7 @@ export function registerToolEntry(
       },
       _meta: {
         ...(entry.app && { [RESOURCE_URI_META_KEY]: entry.app.resourceUri }),
-        // App-internal tools are hidden from the model; agent tools use the
+        // App-only tools are for the app, never the model; agent tools use the
         // client default (visible to both).
         ...(entry.visibility === "app" && { ui: { visibility: ["app"] } }),
       },

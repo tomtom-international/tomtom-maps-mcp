@@ -54,8 +54,8 @@ export const LEGACY_EQUIVALENTS: Readonly<Record<string, readonly string[]>> = (
     ...KEPT_NAMES.map((name) => [name, [name]]),
     ...NEW_TOOLS.map((name) => [name, []]),
   ]);
-  for (const { name: legacyName, replacedBy = [] } of TOOL_ENTRIES) {
-    for (const current of replacedBy) {
+  for (const { name: legacyName, deprecated } of TOOL_ENTRIES) {
+    for (const current of deprecated?.replacedBy ?? []) {
       equivalents[current] = [...(equivalents[current] ?? []), legacyName];
     }
   }
