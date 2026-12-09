@@ -263,7 +263,7 @@ These guides help you integrate the MCP server with your tools and environments:
 
 ### Deprecated tools
 
-These tools were replaced in 1.7.0. They're still listed and work as they did in 1.6.16, so clients that haven't picked up the new tools yet keep working. Each description starts with the tool to use instead. Move to the new tools: these will be removed in a later major release.
+These tools were replaced in 1.7.0. They aren't listed, so a model doesn't see them, but a call that names one still works as it did in 1.6.16, so an integration that hasn't moved to the new tools yet keeps working. Move to the new tools: these will be removed in a later major release.
 
 | Tool | Use instead |
 |------|-------------|
@@ -282,7 +282,7 @@ Every data tool returns the model a trimmed projection and, in the same result's
 keeps none of it. See [docs/tools-architecture.md](./docs/tools-architecture.md)
 for the full round trip, and why four tools are hidden from the model.
 
-A removed or replaced tool isn't listed, but calling it by name returns an error that names the tool to use instead and how its inputs map, or says why none does. The error's `details` hold the tool, the last release that listed it, and `replacedBy`: the replacements your client is offered.
+A tool that was removed or renamed isn't listed, but calling it by name returns an error that names the tool to use instead and how its inputs map, or says why none does. The error's `details` hold the tool, the last release that listed it, and `replacedBy`: the replacements your client is offered.
 
 A tool that kept its name and changed its inputs does the same for a call that still uses the old ones: the error says what changed, and the call does not run. `details` holds the tool, the last release that had the previous contract, and `inputs`, the arguments that triggered it.
 

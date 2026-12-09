@@ -28,6 +28,9 @@ import {
 } from "./retiredTools";
 import TOOL_NAMES from "./toolNames.json";
 
+// tools/list lists every registered tool here, the hidden ones included.
+vi.mock("./hiddenTools", () => ({ leaveHiddenToolsUnlisted: () => {} }));
+
 vi.mock("../services/search/searchService", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../services/search/searchService")>()),
   fetchPOICategories: async () => ({ poiCategories: [{ id: 9379, name: "Bar" }] }),

@@ -38,16 +38,6 @@ const TOOLS_LIST: Record<string, Listing> = {
   "tomtom-get-traffic": { app: TRAFFIC_INCIDENTS, showUi: true },
   "tomtom-dynamic-map": { app: DYNAMIC_MAP, showUi: true, uiOnly: true },
   "tomtom-data-viz": { app: DATA_VIZ, showUi: true, uiOnly: true },
-  // Deprecated
-  "tomtom-geocode": { app: PLACES_AND_ROUTES, showUi: true },
-  "tomtom-fuzzy-search": { app: PLACES_AND_ROUTES, showUi: true },
-  "tomtom-poi-search": { app: PLACES_AND_ROUTES, showUi: true },
-  "tomtom-nearby": { app: PLACES_AND_ROUTES, showUi: true },
-  "tomtom-area-search": { app: PLACES_AND_ROUTES, showUi: true },
-  "tomtom-ev-search": { app: PLACES_AND_ROUTES, showUi: true },
-  "tomtom-search-along-route": { app: PLACES_AND_ROUTES, showUi: true },
-  "tomtom-routing": { app: PLACES_AND_ROUTES, showUi: true },
-  "tomtom-traffic": { app: TRAFFIC_INCIDENTS, showUi: true },
 };
 
 const ROWS = Object.entries(TOOLS_LIST);

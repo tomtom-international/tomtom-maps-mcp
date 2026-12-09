@@ -25,7 +25,7 @@
 
 import { asSchema } from "ai";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CURRENT_TOOLS, TOOL_ENTRIES } from "../../src/tools/tool-registry";
+import { DEFAULT_TOOLS, TOOL_ENTRIES } from "../../src/tools/tool-registry";
 import { openStdioSession, type StdioSession } from "./stdio-session";
 import { IS_STDIO, TARGET } from "./target";
 
@@ -47,7 +47,7 @@ describe.skipIf(!ENABLED)("real MCP transport", { timeout: 120_000 }, () => {
   });
 
   it("advertises exactly the model-visible registry tools", () => {
-    expect([...session.toolNames].sort()).toEqual(CURRENT_TOOLS.map((entry) => entry.name).sort());
+    expect([...session.toolNames].sort()).toEqual(DEFAULT_TOOLS.map((entry) => entry.name).sort());
   });
 
   it("hides the app-internal tools from a non-app client", () => {
@@ -71,7 +71,7 @@ describe.skipIf(!ENABLED)("real MCP transport", { timeout: 120_000 }, () => {
 
   it("serves each tool's registry description verbatim over the wire", () => {
     const tools = session.buildTools([]);
-    for (const entry of CURRENT_TOOLS) {
+    for (const entry of DEFAULT_TOOLS) {
       expect(tools[entry.name].description, entry.name).toBe(entry.description);
     }
   });

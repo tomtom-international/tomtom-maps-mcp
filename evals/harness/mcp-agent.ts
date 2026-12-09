@@ -41,7 +41,7 @@ import {
 import { z } from "zod";
 import { SERVER_INSTRUCTIONS } from "../../src/createServer";
 import type { ToolEntry, ToolResponse } from "../../src/tools/shared/tool-entry";
-import { CURRENT_TOOLS } from "../../src/tools/tool-registry";
+import { DEFAULT_TOOLS } from "../../src/tools/tool-registry";
 import type { AgentUnderTestOutput, TokenUsage, ToolCall } from "../vendor/types";
 import { SPECIFIC_MOCKS } from "./mocks";
 import { EVAL_TEMPERATURE } from "./model";
@@ -152,7 +152,7 @@ const cannedResult = (toolName: string): unknown => {
  */
 export const buildTools = (mode: "mocked" | "live", calls: ToolCall[]) =>
   Object.fromEntries(
-    CURRENT_TOOLS.map((entry: ToolEntry) => [
+    DEFAULT_TOOLS.map((entry: ToolEntry) => [
       entry.name,
       tool({
         description: entry.description,

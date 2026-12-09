@@ -21,6 +21,9 @@ import { cannedApiResponse } from "../services/shared/cannedApiResponses";
 import { type RecordedRequest, recordFetch } from "../services/shared/recordFetch";
 import { AMSTERDAM, API_TOOLS, NOT_API_TOOLS, type ToolArguments, UTRECHT } from "./toolBaselines";
 
+// tools/list lists every registered tool here, the hidden ones included.
+vi.mock("./hiddenTools", () => ({ leaveHiddenToolsUnlisted: () => {} }));
+
 // Every input a tool advertises must change the request sent to the TomTom
 // API. A schema key the service never maps compiles fine and is dropped
 // silently, so this test calls each tool through the real server, once with a

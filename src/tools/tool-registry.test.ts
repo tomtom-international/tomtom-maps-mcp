@@ -22,10 +22,10 @@ import { tomtomLocatePlaceSchema } from "../schemas/search/discoverPlacesSchema"
 import { discoverPlacesHandler } from "./services/discover-places";
 import { type ToolEntry, toolEntry } from "./shared/tool-entry";
 import {
-  CURRENT_TOOLS,
   DEFAULT_TOOLS,
   deprecationNotice,
   getDefaultToolPrompts,
+  HIDDEN_TOOL_NAMES,
   TOOL_ENTRIES,
   TOOL_NAMES,
 } from "./tool-registry";
@@ -97,20 +97,17 @@ describe("TOOL_ENTRIES", () => {
       "tomtom-get-app-data",
       "tomtom-report-app-status",
     ]);
-    expect(DEFAULT_TOOLS).toHaveLength(TOOL_ENTRIES.length - hidden.length);
+    expect(DEFAULT_TOOLS).toHaveLength(
+      TOOL_ENTRIES.length - hidden.length - HIDDEN_TOOL_NAMES.size
+    );
     expect(DEFAULT_TOOLS.map((entry) => entry.name)).not.toContain("tomtom-get-app-data");
   });
 });
 
 describe("getDefaultToolPrompts", () => {
-  it("returns one entry per model-visible tool that is not deprecated", () => {
+  it("returns one entry per model-visible tool", () => {
     const prompts = getDefaultToolPrompts();
-    expect(Object.keys(prompts).sort()).toEqual(
-      DEFAULT_TOOLS.filter((entry) => !entry.replacedBy)
-        .map((entry) => entry.name)
-        .sort()
-    );
-    expect(CURRENT_TOOLS.map((entry) => entry.name).sort()).toEqual(Object.keys(prompts).sort());
+    expect(Object.keys(prompts).sort()).toEqual(DEFAULT_TOOLS.map((entry) => entry.name).sort());
   });
 
   it("gives every model-visible tool at least one example prompt", () => {
@@ -125,7 +122,7 @@ describe("getDefaultToolPrompts", () => {
 describe("deprecated tools", () => {
   const deprecated = TOOL_ENTRIES.filter((entry) => entry.replacedBy);
 
-  it("lists the tools release 1.7.0 replaced, until their replacements are offered everywhere", () => {
+  it("keeps the tools release 1.7.0 replaced, until their replacements are offered everywhere", () => {
     expect(deprecated.map((entry) => entry.name).sort()).toEqual([
       "tomtom-area-search",
       "tomtom-ev-search",
@@ -155,10 +152,14 @@ describe("deprecated tools", () => {
         const replacement = entryNamed(name);
         expect(replacement, name).toBeDefined();
         expect(replacement?.replacedBy, name).toBeUndefined();
-        expect(replacement?.visibility, name).not.toBe("app");
+        expect(DEFAULT_TOOLS, name).toContain(replacement);
       }
     }
   );
+
+  it("hides every deprecated tool, and only those, from tools/list", () => {
+    expect([...HIDDEN_TOOL_NAMES].sort()).toEqual(deprecated.map((entry) => entry.name).sort());
+  });
 
   it("reads 'Deprecated: use <tool> instead.', as the MCP tool lifecycle words it", () => {
     expect(deprecationNotice(["tomtom-plan-route"])).toBe(

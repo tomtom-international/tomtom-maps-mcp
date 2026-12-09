@@ -166,12 +166,8 @@ export async function openStdioSession(target: EvalTarget = TARGET): Promise<Std
 
   // App-internal tools are plumbing for the MCP app; a model must never see
   // them. Filtering here mirrors what a real client does with the visibility
-  // hint. Deprecated tools are left out too, so every checkout is measured on
-  // the tools it means a model to call — `transport.test.ts` asserts the
-  // surface matches CURRENT_TOOLS.
-  const agentTools = listed.filter(
-    (listedTool) => !isAppOnly(listedTool) && !listedTool.description?.startsWith("Deprecated: ")
-  );
+  // hint — and `transport.test.ts` asserts the surface matches DEFAULT_TOOLS.
+  const agentTools = listed.filter((listedTool) => !isAppOnly(listedTool));
 
   return {
     toolNames: agentTools.map((listedTool) => listedTool.name),

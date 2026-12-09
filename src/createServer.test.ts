@@ -22,6 +22,7 @@ const originalEnv = { ...process.env };
 // what it actually registers.
 const mockRegisterTools = vi.fn().mockReturnValue([]);
 const mockAnswerRetiredTools = vi.fn();
+const mockLeaveHiddenToolsUnlisted = vi.fn();
 const mockLogToolCalls = vi.fn();
 const mockValidateApiKey = vi.fn();
 const mockLogger = {
@@ -33,6 +34,9 @@ const mockLogger = {
 
 vi.mock("./tools/register", () => ({ registerTools: mockRegisterTools }));
 vi.mock("./tools/retiredTools", () => ({ answerRetiredTools: mockAnswerRetiredTools }));
+vi.mock("./tools/hiddenTools", () => ({
+  leaveHiddenToolsUnlisted: mockLeaveHiddenToolsUnlisted,
+}));
 vi.mock("./tools/callLog/toolCallLog", () => ({ logToolCalls: mockLogToolCalls }));
 vi.mock("./services/base/tomtomClient", () => ({
   requireApiKey: mockValidateApiKey,
@@ -67,6 +71,15 @@ describe("createServer", () => {
     expect(mockAnswerRetiredTools).toHaveBeenCalledExactlyOnceWith(server);
     expect(mockAnswerRetiredTools.mock.invocationCallOrder[0]).toBeGreaterThan(
       mockRegisterTools.mock.invocationCallOrder[0]
+    );
+  });
+
+  it("leaves the hidden tools unlisted once the retired answers have read the full list", async () => {
+    const server = await createServer();
+
+    expect(mockLeaveHiddenToolsUnlisted).toHaveBeenCalledExactlyOnceWith(server);
+    expect(mockLeaveHiddenToolsUnlisted.mock.invocationCallOrder[0]).toBeGreaterThan(
+      mockAnswerRetiredTools.mock.invocationCallOrder[0]
     );
   });
 

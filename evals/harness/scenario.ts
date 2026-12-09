@@ -30,7 +30,7 @@
 
 import type { LanguageModel, ModelMessage } from "ai";
 import { expect } from "vitest";
-import { CURRENT_TOOLS } from "../../src/tools/tool-registry";
+import { DEFAULT_TOOLS } from "../../src/tools/tool-registry";
 import { totalTokens } from "../vendor/types";
 import { type AgentRun, runAgent, type ToolMode } from "./mcp-agent";
 import { MODELS } from "./model";
@@ -369,7 +369,7 @@ const withoutTool = <Check>(
  */
 export function expectationOnTarget(
   { supersedes, ...expectation }: Expectation & Pick<ToolScenarioOptions, "supersedes">,
-  advertised: readonly string[] = CURRENT_TOOLS.map((entry) => entry.name)
+  advertised: readonly string[] = DEFAULT_TOOLS.map((entry) => entry.name)
 ): Expectation {
   if (!supersedes || !advertised.includes(supersedes.tool)) return expectation;
   const { expectedTool, expectedArgs, expectedArgsTogether } = expectation;
