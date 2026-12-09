@@ -16,13 +16,20 @@
 
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { HIDDEN_TOOLS } from "../appListings";
 import { APPS_CLIENT, connectInMemory } from "../inMemoryClient";
+import { cannedApiResponse } from "../services/shared/cannedApiResponses";
+import { recordFetch } from "../services/shared/recordFetch";
 import { CONTRACT_CHANGES } from "./contractChanges";
 import { HIDDEN_TOOL_NAMES } from "./tool-registry";
+import { API_TOOLS } from "./toolBaselines";
 
-const text = (result: unknown) =>
-  ((result as CallToolResult).content[0] as { text: string }).text;
+const text = (result: unknown) => ((result as CallToolResult).content[0] as { text: string }).text;
+
+it("keeps the HTTP probe's list of hidden tools in step with the registry", () => {
+  expect([...HIDDEN_TOOLS].sort()).toEqual([...HIDDEN_TOOL_NAMES].sort());
+});
 
 describe.each([
   ["an apps client", APPS_CLIENT],
@@ -35,6 +42,9 @@ describe.each([
   afterAll(async () => {
     await client.close();
   });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it("leaves every hidden tool out of tools/list", async () => {
     const { tools } = await client.listTools();
@@ -43,7 +53,16 @@ describe.each([
     expect(tools.filter((tool) => HIDDEN_TOOL_NAMES.has(tool.name))).toEqual([]);
   });
 
-  it.each([...HIDDEN_TOOL_NAMES])("still runs %s when a call names it", async (name) => {
+  it.each([...HIDDEN_TOOL_NAMES])("answers a call to %s with its result", async (name) => {
+    const requests = recordFetch(cannedApiResponse);
+    const result = await client.callTool({ name, arguments: API_TOOLS[name] });
+
+    expect(result.isError, text(result)).toBeFalsy();
+    expect(requests.length).toBeGreaterThan(0);
+    expect(() => JSON.parse(text(result))).not.toThrow();
+  });
+
+  it.each([...HIDDEN_TOOL_NAMES])("validates the arguments of a call to %s", async (name) => {
     // Arguments its schema refuses: the tool's own validation answers, so the call reached it.
     const result = await client.callTool({ name, arguments: { response_detail: 42 } });
 
