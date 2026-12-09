@@ -175,8 +175,10 @@ describe("tool descriptions", () => {
   // A dangling name is worse than a vague description: it is a confident
   // instruction to do something impossible.
   it("never points at a tool that does not exist, in its description or its parameters", () => {
-    const known = new Set<string>(TOOL_NAMES);
+    // A listed tool may name only listed tools: the model never sees a hidden one.
+    const listed = new Set<string>(TOOL_NAMES.filter((name) => !HIDDEN_TOOL_NAMES.has(name)));
     for (const entry of TOOL_ENTRIES) {
+      const known = entry.hidden ? new Set<string>(TOOL_NAMES) : listed;
       const params = JSON.stringify(
         toJSONSchema(object(entry.inputSchema), { unrepresentable: "any", io: "input" })
       );

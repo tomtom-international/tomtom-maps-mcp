@@ -396,6 +396,20 @@ describe("trafficHandler", () => {
     expect(body.incidentSummary).toMatchObject({ totalIncidents: 2, returnedIncidents: 1 });
   });
 
+  it.each([
+    ["keeps", ["present", "future"], "present"],
+    ["drops", ["present"], undefined],
+  ] as const)("%s timeValidity when the filter is %j", async (_action, filter, expected) => {
+    mocks.getTrafficIncidents.mockResolvedValue(loadFixture("orbis-traffic"));
+    const response = await trafficHandler({
+      bbox: [1, 2, 3, 4],
+      timeValidityFilter: [...filter],
+    });
+
+    const [incident] = JSON.parse(response.content[0].text).incidents;
+    expect(incident.timeValidity).toBe(expected);
+  });
+
   it("gives the traffic app the box to frame, since it draws live incidents itself", async () => {
     mocks.getTrafficIncidents.mockResolvedValue(loadFixture("orbis-traffic"));
     const response = await trafficHandler({ bbox: [1, 2, 3, 4], show_ui: true });

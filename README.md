@@ -263,7 +263,7 @@ These guides help you integrate the MCP server with your tools and environments:
 
 ### Deprecated tools
 
-These tools were replaced in 1.7.0. They aren't listed, so a model doesn't see them, but a call that names one still works as it did in 1.6.16, so an integration that hasn't moved to the new tools yet keeps working. Move to the new tools: these will be removed in a later major release.
+These tools were replaced in 1.7.0. They aren't listed, so a model doesn't see them, but a call that names one still takes its 1.6.16 inputs and returns its 1.6.16 result, so an integration that hasn't moved to the new tools yet keeps working. The one difference: `tomtom-traffic`'s `incidentSummary` has the current, larger format. Move to the new tools: these will be removed in a later major release.
 
 | Tool | Use instead |
 |------|-------------|

@@ -17,6 +17,7 @@
  */
 
 import {
+  avoidableTypes,
   connectorTypes,
   type Fuel,
   geographyTypes,
@@ -27,7 +28,7 @@ import {
 } from "@tomtom-org/maps-sdk/core";
 import { routeTypes } from "@tomtom-org/maps-sdk/services";
 import { z } from "zod";
-import { coordinateSchema, routingOptionsSchema } from "../routing/common";
+import { coordinateSchema } from "../routing/common";
 import {
   geometryResponseDetailSchema,
   responseDetailSchema,
@@ -474,6 +475,53 @@ export const tomtomSearchAlongRouteSchema = {
 
   ...uiVisibilityParam,
   response_detail: geometryResponseDetailSchema,
+};
+
+/** The routing options as 1.6.16 listed them; tomtom-plan-route's describe its own inputs. */
+const routingOptionsSchema = {
+  response_detail: geometryResponseDetailSchema,
+
+  routeType: z
+    .enum(routeTypes)
+    .optional()
+    .describe(
+      "Route optimization: 'fast' (time-optimized), 'short' (distance-optimized), 'efficient' (fuel-efficient), 'thrilling' (scenic). Default: 'fast'."
+    ),
+
+  travelMode: z.enum(["car"]).optional().describe("Transportation mode. Default: 'car'."),
+
+  traffic: z
+    .enum(["live", "historical"])
+    .optional()
+    .describe(
+      "Traffic consideration: 'live' (real-time + historical), 'historical' (historical only)."
+    ),
+
+  avoid: z
+    .array(z.enum(avoidableTypes))
+    .optional()
+    .describe("Route features to avoid. May increase travel time."),
+
+  departAt: z
+    .string()
+    .optional()
+    .describe(
+      "Departure time in ISO format (e.g., '2025-06-24T14:30:00Z'). Cannot be used with arriveAt."
+    ),
+
+  arriveAt: z
+    .string()
+    .optional()
+    .describe(
+      "Arrival time in ISO format (e.g., '2025-06-24T17:00:00Z'). Cannot be used with departAt."
+    ),
+
+  maxAlternatives: z
+    .number()
+    .optional()
+    .describe(
+      "Number of alternative routes (0-5). More alternatives = more options but larger response."
+    ),
 };
 
 export const tomtomRoutingSchema = {

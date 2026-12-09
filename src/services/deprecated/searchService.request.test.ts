@@ -54,6 +54,16 @@ describe("deprecated search service request parameters", () => {
     return (await lastRecorded(call)).url;
   }
 
+  it.each([
+    ["maxFuzzyLevel", 5],
+    ["minFuzzyLevel", 2.5],
+  ])("rejects a %s of %s before calling the API", async (field, level) => {
+    await expect(fuzzySearch("coffee", { [field]: level })).rejects.toThrow(
+      "A fuzzy level is a whole number from 1 to 4"
+    );
+    expect(requests).toHaveLength(0);
+  });
+
   it("sends the geocode country filter", async () => {
     const url = await lastRequest(() => geocodeAddress("Main Street", { countries: ["NL", "BE"] }));
 

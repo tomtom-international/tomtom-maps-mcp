@@ -260,7 +260,7 @@ function withCountries(filters: PlaceFilters, countries?: string[]): SearchFilte
 }
 
 // The tool inputs each search function maps to SDK parameters
-type FuzzySearchOptions = Pick<
+export type FuzzySearchOptions = Pick<
   FuzzySearchInput,
   | "limit"
   | "countries"
@@ -276,7 +276,7 @@ type FuzzySearchOptions = Pick<
   | SearchExtraFieldKey
   | PoiFilterKey
 >;
-type PoiSearchOptions = Pick<
+export type PoiSearchOptions = Pick<
   PoiSearchParams,
   | "limit"
   | "countries"
@@ -288,7 +288,7 @@ type PoiSearchOptions = Pick<
   | SearchExtraFieldKey
   | PoiFilterKey
 >;
-type GeocodeOptions = Pick<
+export type GeocodeOptions = Pick<
   GeocodeSearchParams,
   | "limit"
   | "countries"
@@ -300,7 +300,7 @@ type GeocodeOptions = Pick<
   | "entityTypeSet"
   | PlacesFieldKey
 >;
-type NearbySearchOptions = Pick<
+export type NearbySearchOptions = Pick<
   NearbySearchParams,
   "radius" | "limit" | "countries" | PlacesFieldKey | SearchExtraFieldKey | PoiFilterKey
 >;
@@ -505,7 +505,7 @@ export async function searchInArea(params: AreaSearchOptions): Promise<DiscoverP
   return upstreamCall("tomtom-search", (signal) => discoverPlaces({ ...searchParams, signal }));
 }
 
-type EVSearchOptions = Pick<
+export type EVSearchOptions = Pick<
   EvSearchParams,
   | "query"
   | "position"
@@ -556,7 +556,7 @@ export interface SearchAlongRouteResult {
   };
 }
 
-type SearchAlongRouteOptions = Pick<
+export type SearchAlongRouteOptions = Pick<
   SearchAlongRouteParams,
   | "origin"
   | "destination"

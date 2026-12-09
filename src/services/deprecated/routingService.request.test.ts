@@ -62,6 +62,12 @@ describe("tomtom-routing request bodies", () => {
     });
   });
 
+  it("reads a date without a time as midnight UTC, as 1.6.16 did", async () => {
+    const body = await lastBody(() => getRoute([amsterdam, utrecht], { departAt: "2026-10-01" }));
+
+    expect(body).toMatchObject({ departureDateTime: "2026-10-01T00:00:00.000Z" });
+  });
+
   it.each([
     ["alone", {}],
     ["with the vehicle", { vehicleMaxSpeed: 90, vehicleWeight: 2000 }],

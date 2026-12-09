@@ -21,6 +21,7 @@ import {
   type CalculateRouteParams,
   type CostModel,
   calculateRoute,
+  type DepartArriveParams,
   type VehicleParameters,
 } from "@tomtom-org/maps-sdk/services";
 import type { Position } from "geojson";
@@ -29,10 +30,10 @@ import { IncorrectError } from "../../types/types";
 import { logger } from "../../utils/logger";
 import { tomtomCallParams } from "../base/tomtomClient";
 import { upstreamCall } from "../base/upstreamCall";
-import { toMaxAlternatives, toWhen } from "../shared/sdkInputs";
+import { toDate, toMaxAlternatives } from "../shared/sdkInputs";
 
 /** The routing tool inputs the service maps to SDK parameters. */
-type RouteOptions = Pick<
+export type RouteOptions = Pick<
   RoutingParams,
   | "routeType"
   | "traffic"
@@ -46,6 +47,16 @@ type RouteOptions = Pick<
   | "vehicleMaxSpeed"
   | "vehicleWeight"
 >;
+
+/** The departure or arrival time, as 1.6.16 read it: any value `new Date` parses. */
+function toWhen({ departAt, arriveAt }: RouteOptions): DepartArriveParams | undefined {
+  if (departAt && arriveAt) {
+    throw new IncorrectError("departAt and arriveAt cannot be combined", { departAt, arriveAt });
+  }
+  if (departAt) return { option: "departAt", date: toDate(departAt, "departAt") };
+  if (arriveAt) return { option: "arriveBy", date: toDate(arriveAt, "arriveAt") };
+  return undefined;
+}
 
 function buildSdkCostModel(options: RouteOptions): CostModel | undefined {
   const costModel: CostModel = {};

@@ -17,6 +17,16 @@
 import type { Polygon, Position } from "geojson";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Upstream, ForbiddenError } from "../types/types";
+import { getRoute as getDeprecatedRoute } from "./deprecated/routingService";
+import {
+  fuzzySearch as deprecatedFuzzySearch,
+  geocodeAddress,
+  poiSearch,
+  searchAlongRoute as searchAlongDeprecatedRoute,
+  searchEVStations,
+  searchInArea,
+  searchNearby,
+} from "./deprecated/searchService";
 import { getRoute } from "./routing/routingService";
 import {
   fetchBoundaries,
@@ -75,6 +85,23 @@ const calls: [string, Upstream, () => Promise<unknown>][] = [
     "getTrafficIncidents",
     "tomtom-traffic-incidents",
     () => getTrafficIncidents([4.85, 52.35, 4.95, 52.4]),
+  ],
+  // The deprecated tools' services.
+  ["deprecated getRoute", "tomtom-routing", () => getDeprecatedRoute([amsterdam, utrecht])],
+  ["deprecated fuzzySearch", "tomtom-search", () => deprecatedFuzzySearch("coffee")],
+  ["poiSearch", "tomtom-search", () => poiSearch("coffee")],
+  ["geocodeAddress", "tomtom-geocoding", () => geocodeAddress("Dam 1, Amsterdam")],
+  ["searchNearby", "tomtom-search", () => searchNearby(amsterdam, { poiCategories: ["CAFE_PUB"] })],
+  [
+    "searchInArea",
+    "tomtom-search",
+    () => searchInArea({ query: "coffee", center: amsterdam, radius: 1000 }),
+  ],
+  ["searchEVStations", "tomtom-search", () => searchEVStations({ position: amsterdam })],
+  [
+    "deprecated searchAlongRoute",
+    "tomtom-routing",
+    () => searchAlongDeprecatedRoute({ origin: amsterdam, destination: utrecht, query: "coffee" }),
   ],
 ];
 
