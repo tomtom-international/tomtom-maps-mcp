@@ -206,6 +206,7 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
   const oauth: OAuthDependencies | null = jwtVerifier && {
     jwtVerifier,
     resourceMetadataUrl,
+    ulsApiKeyResolver,
     tokenExchanger,
     mcpProjectResolver,
   };
@@ -252,11 +253,9 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
     const keyNeeded = needsApiKey(req.body);
     try {
       let bearer: VerifiedBearer | undefined;
-      let projectUser: ProjectUser | null = null;
       if (apiKey == null) {
         bearer = await verifyBearer(req, res, oauth);
         if (!bearer) return;
-        if (keyNeeded && oauth) projectUser = await resolveMcpProject(bearer, oauth);
       }
 
       const server = await createServer(
@@ -265,9 +264,7 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
       const transport = await connectTransport(req, res, server, sessionId);
 
       const resolvedApiKey =
-        bearer && keyNeeded && oauth
-          ? await resolveOAuthApiKey(bearer, projectUser, ulsApiKeyResolver, oauth)
-          : apiKey;
+        bearer && keyNeeded && oauth ? await resolveOAuthApiKey(bearer, oauth) : apiKey;
 
       setUpstreamMetadata(res, authMethod, clientSession.clientName);
       await runWithApiKey({ apiKey: resolvedApiKey ?? undefined }, async () => {
@@ -357,6 +354,7 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
 interface OAuthDependencies {
   jwtVerifier: JwtVerifier;
   resourceMetadataUrl: string;
+  ulsApiKeyResolver: UlsApiKeyResolver;
   tokenExchanger: TokenExchanger;
   mcpProjectResolver: McpProjectResolver;
 }
@@ -365,12 +363,6 @@ interface VerifiedBearer {
   bearerToken: string;
   /** `${tid}:${oid}`; absent when the token names no tenant or object id. */
   userKey?: string;
-}
-
-/** A user whose API key is scoped to their MCP project. */
-interface ProjectUser {
-  userKey: string;
-  mcpProject: McpProject;
 }
 
 interface RequestClient {
@@ -451,23 +443,49 @@ async function verifyBearer(
   return { bearerToken, userKey };
 }
 
-/** The user's MCP project for the key exchange; null when they get the freemium key, logging why. */
-async function resolveMcpProject(
+/**
+ * A signed-in user's API key, scoped to their MCP project when they have one and the freemium
+ * key otherwise. ULS refusing the scope falls back to the freemium key, and the user's next
+ * calls skip the scope for a while.
+ */
+async function resolveOAuthApiKey(
   bearer: VerifiedBearer,
   oauth: OAuthDependencies
-): Promise<ProjectUser | null> {
-  const { userKey } = bearer;
+): Promise<string> {
+  const { bearerToken, userKey } = bearer;
+  const { ulsApiKeyResolver, mcpProjectResolver } = oauth;
   if (userKey == null) {
     logger.info({ project: "none", reason: "no-identity" }, "MCP project lookup");
-    return null;
+    return ulsApiKeyResolver.resolveApiKey(bearerToken);
   }
+  const mcpProject = await lookUpMcpProject(userKey, bearerToken, oauth);
+  if (mcpProject == null) return ulsApiKeyResolver.resolveApiKey(bearerToken);
+  try {
+    return await ulsApiKeyResolver.resolveApiKey(bearerToken, mcpProject);
+  } catch (error) {
+    if (!isUlsScopeRefusal(error)) throw error;
+    mcpProjectResolver.rememberScopeRefused(userKey);
+    logger.warn(
+      { ...mcpProject },
+      "ULS refused the MCP project scope, falling back to the freemium key"
+    );
+    return ulsApiKeyResolver.resolveApiKey(bearerToken);
+  }
+}
+
+/** The user's MCP project; null, logging why, when they get the freemium key. */
+async function lookUpMcpProject(
+  userKey: string,
+  bearerToken: string,
+  oauth: OAuthDependencies
+): Promise<McpProject | null> {
   try {
     const lookup = await oauth.mcpProjectResolver.resolveMcpProject(userKey, () =>
-      oauth.tokenExchanger.exchangeToken(bearer.bearerToken)
+      oauth.tokenExchanger.exchangeToken(bearerToken)
     );
     if (lookup.project === "scoped") {
       logger.info({ project: "scoped", ...lookup.mcpProject }, "MCP project lookup");
-      return { userKey, mcpProject: lookup.mcpProject };
+      return lookup.mcpProject;
     }
     logger.info({ project: "none", reason: lookup.reason }, "MCP project lookup");
     return null;
@@ -475,30 +493,6 @@ async function resolveMcpProject(
     if (!(error instanceof ErrorWithData)) throw error;
     logger.warn({ project: "lookup_failed", ...errorOutcome(error) }, "MCP project lookup");
     return null;
-  }
-}
-
-/**
- * The user's API key, scoped to their MCP project when they have one. ULS refusing that
- * scope falls back to the freemium key, and the user's next calls skip the scope for a while.
- */
-async function resolveOAuthApiKey(
-  bearer: VerifiedBearer,
-  projectUser: ProjectUser | null,
-  ulsApiKeyResolver: UlsApiKeyResolver,
-  oauth: OAuthDependencies
-): Promise<string> {
-  if (projectUser == null) return ulsApiKeyResolver.resolveApiKey(bearer.bearerToken);
-  try {
-    return await ulsApiKeyResolver.resolveApiKey(bearer.bearerToken, projectUser.mcpProject);
-  } catch (error) {
-    if (!isUlsScopeRefusal(error)) throw error;
-    oauth.mcpProjectResolver.rememberScopeRefused(projectUser.userKey);
-    logger.warn(
-      { ...projectUser.mcpProject },
-      "ULS refused the MCP project scope, falling back to the freemium key"
-    );
-    return ulsApiKeyResolver.resolveApiKey(bearer.bearerToken);
   }
 }
 

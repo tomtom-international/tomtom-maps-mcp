@@ -17,7 +17,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { LRUCache } from "lru-cache";
 import { upstreamFailuresTotal } from "../metrics/metrics";
-import { ErrorWithData, FaultError, UnavailableError } from "../types/types";
+import { ErrorWithData, UnavailableError } from "../types/types";
 import { kindForStatus } from "../utils/apiErrorHandler";
 import { chunks } from "../utils/chunks";
 import { fetch, readJson } from "../utils/http";
@@ -33,8 +33,6 @@ const GET_PROJECT_PATH = "/project.v3.ProjectService/GetProject";
 const PROJECTS_PAGE_SIZE = 200;
 /** GetProject calls in flight at once while looking for the MCP bundle. */
 const PROJECT_DETAIL_CONCURRENCY = 4;
-/** ULS refuses a key scoped to a project the user cannot write to, so only those are looked at. */
-const WRITE_PERMISSION = "can_write";
 const DEFAULT_RETRY_DELAY_MS = 200;
 
 const LOOKUP_CACHE_MAX_USERS = 10_000;
@@ -67,8 +65,8 @@ type AccountTokenSource = () => Promise<string>;
 interface ProjectSummary {
   id: string;
   name?: string;
-  /** Keyed by ReBAC relation, such as `can_write`. */
-  permissions?: Record<string, boolean>;
+  /** The caller's ReBAC relations to the project; the lookup reads only `can_write`. */
+  permissions?: { can_write?: boolean };
 }
 
 interface ProjectsPage {
@@ -168,11 +166,7 @@ export class McpProjectResolver {
     userKey: string,
     getAccountToken: AccountTokenSource
   ): Promise<McpProjectLookup> {
-    const lookup = await this.lookups.fetch(userKey, { context: getAccountToken });
-    if (lookup === undefined) {
-      throw new FaultError("The MCP project lookup was abandoned", {}, { upstream: "account-api" });
-    }
-    return lookup;
+    return this.lookups.forceFetch(userKey, { context: getAccountToken });
   }
 
   /** Answers the user's next lookups with no project for a while, as ULS refused to scope a key to it. */
@@ -194,9 +188,8 @@ export class McpProjectResolver {
       if (!page.ok) throw page.error;
 
       const projects = page.value.projects ?? [];
-      const writable = projects.filter(
-        (summary) => summary.permissions?.[WRITE_PERMISSION] === true
-      );
+      // ULS refuses a key scoped to a project the user cannot write to, so only those are looked at.
+      const writable = projects.filter((summary) => summary.permissions?.can_write === true);
       projectCount += projects.length;
       writableCount += writable.length;
 
