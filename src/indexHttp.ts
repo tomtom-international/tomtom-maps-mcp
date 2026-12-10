@@ -30,6 +30,7 @@ import {
 } from "./auth/testClientMetadata";
 import { TokenExchanger } from "./auth/tokenExchanger";
 import { UlsApiKeyResolver } from "./auth/ulsApiKeyResolver";
+import { isUlsScopeRefusal } from "./auth/ulsErrors";
 import { appsOverride, type ClientApps, classifyClient } from "./clientApps";
 import { type ClientSession, clientName, mintSessionId, requestSession } from "./clientSession";
 import {
@@ -205,7 +206,6 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
   const oauth: OAuthDependencies | null = jwtVerifier && {
     jwtVerifier,
     resourceMetadataUrl,
-    workforceTenantId,
     tokenExchanger,
     mcpProjectResolver,
   };
@@ -252,11 +252,11 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
     const keyNeeded = needsApiKey(req.body);
     try {
       let bearer: VerifiedBearer | undefined;
-      let mcpProject: McpProject | null = null;
+      let projectUser: ProjectUser | null = null;
       if (apiKey == null) {
         bearer = await verifyBearer(req, res, oauth);
         if (!bearer) return;
-        if (keyNeeded) mcpProject = await resolveWorkforceProject(bearer, oauth);
+        if (keyNeeded && oauth) projectUser = await resolveMcpProject(bearer, oauth);
       }
 
       const server = await createServer(
@@ -265,8 +265,8 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
       const transport = await connectTransport(req, res, server, sessionId);
 
       const resolvedApiKey =
-        bearer && keyNeeded
-          ? await ulsApiKeyResolver.resolveApiKey(bearer.bearerToken, mcpProject ?? undefined)
+        bearer && keyNeeded && oauth
+          ? await resolveOAuthApiKey(bearer, projectUser, ulsApiKeyResolver, oauth)
           : apiKey;
 
       setUpstreamMetadata(res, authMethod, clientSession.clientName);
@@ -357,14 +357,20 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
 interface OAuthDependencies {
   jwtVerifier: JwtVerifier;
   resourceMetadataUrl: string;
-  workforceTenantId: string | undefined;
   tokenExchanger: TokenExchanger;
   mcpProjectResolver: McpProjectResolver;
 }
 
 interface VerifiedBearer {
   bearerToken: string;
-  tenantId: unknown;
+  /** `${tid}:${oid}`; absent when the token names no tenant or object id. */
+  userKey?: string;
+}
+
+/** A user whose API key is scoped to their MCP project. */
+interface ProjectUser {
+  userKey: string;
+  mcpProject: McpProject;
 }
 
 interface RequestClient {
@@ -440,30 +446,59 @@ async function verifyBearer(
     sendJsonRpcError(res, 401, -32001, verification.reason, req.body);
     return undefined;
   }
-  return { bearerToken, tenantId: verification.payload?.tid };
+  const { tid, oid } = verification.payload ?? {};
+  const userKey = typeof tid === "string" && typeof oid === "string" ? `${tid}:${oid}` : undefined;
+  return { bearerToken, userKey };
 }
 
-/** A workforce user's MCP project for the key exchange; null for anyone else, logging the outcome. */
-async function resolveWorkforceProject(
+/** The user's MCP project for the key exchange; null when they get the unscoped key, logging why. */
+async function resolveMcpProject(
   bearer: VerifiedBearer,
-  oauth: OAuthDependencies | null
-): Promise<McpProject | null> {
-  if (!oauth || oauth.workforceTenantId == null || bearer.tenantId !== oauth.workforceTenantId) {
+  oauth: OAuthDependencies
+): Promise<ProjectUser | null> {
+  const { userKey } = bearer;
+  if (userKey == null) {
+    logger.info({ project: "none", reason: "no-identity" }, "MCP project lookup");
     return null;
   }
   try {
-    const accountToken = await oauth.tokenExchanger.exchangeToken(bearer.bearerToken);
-    const lookup = await oauth.mcpProjectResolver.resolveMcpProject(accountToken);
+    const lookup = await oauth.mcpProjectResolver.resolveMcpProject(userKey, () =>
+      oauth.tokenExchanger.exchangeToken(bearer.bearerToken)
+    );
     if (lookup.project === "scoped") {
-      logger.info({ project: "scoped", ...lookup.mcpProject }, "Workforce project lookup");
-      return lookup.mcpProject;
+      logger.info({ project: "scoped", ...lookup.mcpProject }, "MCP project lookup");
+      return { userKey, mcpProject: lookup.mcpProject };
     }
-    logger.info({ project: "none", reason: lookup.reason }, "Workforce project lookup");
+    logger.info({ project: "none", reason: lookup.reason }, "MCP project lookup");
     return null;
   } catch (error) {
     if (!(error instanceof ErrorWithData)) throw error;
-    logger.warn({ project: "lookup_failed", ...errorOutcome(error) }, "Workforce project lookup");
+    logger.warn({ project: "lookup_failed", ...errorOutcome(error) }, "MCP project lookup");
     return null;
+  }
+}
+
+/**
+ * The user's API key, scoped to their MCP project when they have one. ULS refusing that
+ * scope drops the cached project and falls back to the unscoped key once.
+ */
+async function resolveOAuthApiKey(
+  bearer: VerifiedBearer,
+  projectUser: ProjectUser | null,
+  ulsApiKeyResolver: UlsApiKeyResolver,
+  oauth: OAuthDependencies
+): Promise<string> {
+  if (projectUser == null) return ulsApiKeyResolver.resolveApiKey(bearer.bearerToken);
+  try {
+    return await ulsApiKeyResolver.resolveApiKey(bearer.bearerToken, projectUser.mcpProject);
+  } catch (error) {
+    if (!isUlsScopeRefusal(error)) throw error;
+    oauth.mcpProjectResolver.invalidate(projectUser.userKey);
+    logger.warn(
+      { ...projectUser.mcpProject },
+      "ULS refused the MCP project scope, falling back to the unscoped key"
+    );
+    return ulsApiKeyResolver.resolveApiKey(bearer.bearerToken);
   }
 }
 
