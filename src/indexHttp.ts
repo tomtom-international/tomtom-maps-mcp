@@ -451,7 +451,7 @@ async function verifyBearer(
   return { bearerToken, userKey };
 }
 
-/** The user's MCP project for the key exchange; null when they get the unscoped key, logging why. */
+/** The user's MCP project for the key exchange; null when they get the freemium key, logging why. */
 async function resolveMcpProject(
   bearer: VerifiedBearer,
   oauth: OAuthDependencies
@@ -480,7 +480,7 @@ async function resolveMcpProject(
 
 /**
  * The user's API key, scoped to their MCP project when they have one. ULS refusing that
- * scope drops the cached project and falls back to the unscoped key once.
+ * scope falls back to the freemium key, and the user's next calls skip the scope for a while.
  */
 async function resolveOAuthApiKey(
   bearer: VerifiedBearer,
@@ -493,10 +493,10 @@ async function resolveOAuthApiKey(
     return await ulsApiKeyResolver.resolveApiKey(bearer.bearerToken, projectUser.mcpProject);
   } catch (error) {
     if (!isUlsScopeRefusal(error)) throw error;
-    oauth.mcpProjectResolver.invalidate(projectUser.userKey);
+    oauth.mcpProjectResolver.rememberScopeRefused(projectUser.userKey);
     logger.warn(
       { ...projectUser.mcpProject },
-      "ULS refused the MCP project scope, falling back to the unscoped key"
+      "ULS refused the MCP project scope, falling back to the freemium key"
     );
     return ulsApiKeyResolver.resolveApiKey(bearer.bearerToken);
   }

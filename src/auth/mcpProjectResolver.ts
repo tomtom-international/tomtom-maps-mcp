@@ -19,6 +19,7 @@ import { LRUCache } from "lru-cache";
 import { upstreamFailuresTotal } from "../metrics/metrics";
 import { ErrorWithData, FaultError, UnavailableError } from "../types/types";
 import { kindForStatus } from "../utils/apiErrorHandler";
+import { chunks } from "../utils/chunks";
 import { fetch, readJson } from "../utils/http";
 import { logger } from "../utils/logger";
 
@@ -38,7 +39,7 @@ const DEFAULT_RETRY_DELAY_MS = 200;
 
 const LOOKUP_CACHE_MAX_USERS = 10_000;
 const SCOPED_LOOKUP_TTL_MS = 5 * 60_000;
-/** Shorter, so a bundle attached to a project shows up sooner. */
+/** Shorter, so a bundle attached to a project, or a scope ULS now accepts, shows up sooner. */
 const NONE_LOOKUP_TTL_MS = 60_000;
 
 export interface McpProjectResolverConfig {
@@ -55,10 +56,13 @@ export interface McpProject {
 
 export type McpProjectLookup =
   | { project: "scoped"; mcpProject: McpProject }
-  | { project: "none"; reason: "no-projects" | "no-writable-project" | "no-mcp-bundle" };
+  | {
+      project: "none";
+      reason: "no-projects" | "no-writable-project" | "no-mcp-bundle" | "scope-refused";
+    };
 
 /** Exchanges the user's token for an Account API token, called only when the lookup is not cached. */
-export type AccountTokenSource = () => Promise<string>;
+type AccountTokenSource = () => Promise<string>;
 
 interface ProjectSummary {
   id: string;
@@ -145,7 +149,7 @@ export class McpProjectResolver {
     this.lookups = new LRUCache({
       max: LOOKUP_CACHE_MAX_USERS,
       ttl: SCOPED_LOOKUP_TTL_MS,
-      // invalidate() must not fail a lookup that concurrent requests are waiting on.
+      // rememberScopeRefused() must not fail a lookup that concurrent requests are waiting on.
       ignoreFetchAbort: true,
       fetchMethod: async (_userKey, _stale, { options, context }) => {
         const lookup = await this.lookUp(await context());
@@ -171,9 +175,13 @@ export class McpProjectResolver {
     return lookup;
   }
 
-  /** Forgets a user's cached project, such as one ULS refused to scope a key to. */
-  invalidate(userKey: string): void {
-    this.lookups.delete(userKey);
+  /** Answers the user's next lookups with no project for a while, as ULS refused to scope a key to it. */
+  rememberScopeRefused(userKey: string): void {
+    this.lookups.set(
+      userKey,
+      { project: "none", reason: "scope-refused" },
+      { ttl: NONE_LOOKUP_TTL_MS }
+    );
   }
 
   private async lookUp(accountToken: string): Promise<McpProjectLookup> {
@@ -211,8 +219,7 @@ export class McpProjectResolver {
     token: string,
     projects: ProjectSummary[]
   ): Promise<Outcome<McpProject | null>> {
-    for (let start = 0; start < projects.length; start += PROJECT_DETAIL_CONCURRENCY) {
-      const chunk = projects.slice(start, start + PROJECT_DETAIL_CONCURRENCY);
+    for (const chunk of chunks(projects, PROJECT_DETAIL_CONCURRENCY)) {
       const details = await Promise.all(
         chunk.map(async ({ id }) => ({
           projectId: id,

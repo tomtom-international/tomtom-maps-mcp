@@ -20,11 +20,15 @@ import { ENDPOINT_MCP } from "../constants";
 import { createHttpServer, type HttpServerResult } from "../indexHttp";
 import { logger } from "../utils/logger";
 import {
+  ciamIssuer,
   generateTestKeyPair,
   makeJwksResponse,
+  mcpBundle,
+  projectSummary,
   resolveUrl,
   signTestJwt,
   TEST_AUDIENCE,
+  workforceIssuer,
 } from "./authTestUtils";
 
 const TEST_PORT = 3994;
@@ -37,19 +41,14 @@ const { privateKey, publicJwk } = await generateTestKeyPair();
 
 type Tenant = "workforce" | "ciam";
 const ISSUERS: Record<Tenant, { issuer: string; tenantId: string }> = {
-  workforce: {
-    issuer: `https://login.microsoftonline.com/${WORKFORCE_TENANT}/v2.0`,
-    tenantId: WORKFORCE_TENANT,
-  },
-  ciam: {
-    issuer: `https://${CIAM_TENANT}.ciamlogin.com/${CIAM_TENANT}/v2.0`,
-    tenantId: CIAM_TENANT,
-  },
+  workforce: { issuer: workforceIssuer(WORKFORCE_TENANT), tenantId: WORKFORCE_TENANT },
+  ciam: { issuer: ciamIssuer(CIAM_TENANT), tenantId: CIAM_TENANT },
 };
 
 type AccountApi = "has-mcp-project" | "no-projects" | "down" | "garbled";
 let accountApi: AccountApi = "has-mcp-project";
-let ulsRefusesScope = false;
+/** How ULS answers a key request that carries a project scope. */
+let scopedKeyAnswer: "key" | "invalid_scope" | "invalid_grant" = "key";
 let apiKeyScopes: (string | null)[] = [];
 let listProjectsCalls = 0;
 let accountTokenExchanges = 0;
@@ -62,21 +61,15 @@ function accountApiAnswer(path: string): Response {
   if (accountApi === "garbled") return new Response("<html>Bad gateway</html>", { status: 200 });
   if (path.endsWith("/ListProjects")) {
     listProjectsCalls++;
-    const project = { id: "project-1", permissions: { can_read: true, can_write: true } };
-    return json({ projects: accountApi === "no-projects" ? [] : [project] });
+    return json({ projects: accountApi === "no-projects" ? [] : [projectSummary("project-1")] });
   }
-  return json({
-    project: {
-      id: "project-1",
-      bundles: [{ id: "bundle-1", isActive: true, products: [{ info: { code: "MCPServer" } }] }],
-    },
-  });
+  return json({ project: { id: "project-1", bundles: [mcpBundle("bundle-1")] } });
 }
 
 function apiKeyAnswer(scope: string | null): Response {
   apiKeyScopes.push(scope);
-  if (scope != null && ulsRefusesScope) {
-    return json({ error: "invalid_scope", error_description: "no write access to project" }, 400);
+  if (scope != null && scopedKeyAnswer !== "key") {
+    return json({ error: scopedKeyAnswer, error_description: "refused" }, 400);
   }
   return json({ access_token: "freemium-or-scoped-key" });
 }
@@ -105,8 +98,8 @@ function signUserToken(tenant: Tenant, objectId: string | undefined = randomUUID
   return signTestJwt(privateKey, { ...ISSUERS[tenant], objectId });
 }
 
-async function callTool(token: string) {
-  await fetch(`http://localhost:${TEST_PORT}/${ENDPOINT_MCP}`, {
+async function callTool(token: string): Promise<number> {
+  const response = await fetch(`http://localhost:${TEST_PORT}/${ENDPOINT_MCP}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -120,7 +113,9 @@ async function callTool(token: string) {
       method: "tools/call",
       params: { name: "tomtom-geocode", arguments: { query: "Amsterdam" } },
     }),
-  }).then((response) => response.text());
+  });
+  await response.text();
+  return response.status;
 }
 
 function logLine(spy: { mock: { calls: unknown[][] } }, message: string) {
@@ -153,7 +148,7 @@ describe("A signed-in user's project scope", () => {
 
   beforeEach(() => {
     accountApi = "has-mcp-project";
-    ulsRefusesScope = false;
+    scopedKeyAnswer = "key";
     apiKeyScopes = [];
     listProjectsCalls = 0;
     accountTokenExchanges = 0;
@@ -203,21 +198,33 @@ describe("A signed-in user's project scope", () => {
     expect(lookupLine(info)).toMatchObject({ project: "none", reason: "no-identity" });
   });
 
-  it("falls back to the freemium key when ULS refuses the scope, and looks up again next time", async () => {
-    ulsRefusesScope = true;
+  it("falls back to the freemium key when ULS refuses the scope, and skips the scope for a while", async () => {
+    scopedKeyAnswer = "invalid_scope";
+    const info = vi.spyOn(logger, "info");
     const warn = vi.spyOn(logger, "warn");
     const token = await signUserToken("ciam");
 
-    await callTool(token);
+    expect(await callTool(token)).toBe(200);
 
     expect(apiKeyScopes).toEqual([SCOPE, null]);
     expect(
-      logLine(warn, "ULS refused the MCP project scope, falling back to the unscoped key")
+      logLine(warn, "ULS refused the MCP project scope, falling back to the freemium key")
     ).toEqual({ projectId: "project-1", bundleId: "bundle-1" });
 
+    info.mockClear();
     await callTool(token);
 
-    expect(listProjectsCalls).toBe(2);
+    expect(apiKeyScopes).toEqual([SCOPE, null, null]);
+    expect(listProjectsCalls).toBe(1);
+    expect(lookupLine(info)).toMatchObject({ project: "none", reason: "scope-refused" });
+  });
+
+  it("passes on any other refusal of the scoped key, without a freemium retry", async () => {
+    scopedKeyAnswer = "invalid_grant";
+
+    expect(await callTool(await signUserToken("ciam"))).toBe(403);
+
+    expect(apiKeyScopes).toEqual([SCOPE]);
   });
 
   it("gives the freemium key when the lookup failed, recording the upstream that failed", async () => {
