@@ -19,6 +19,7 @@ import { metricsRegistry } from "../metrics/metrics";
 import { metricValues } from "../metrics/metricValues";
 import { InterruptedError } from "../types/types";
 import { logger } from "../utils/logger";
+import { mcpBundle, OTHER_PRODUCT, projectSummary } from "./authTestUtils";
 import { McpProjectResolver } from "./mcpProjectResolver";
 
 const ACCOUNT_API = "https://account.test.example";
@@ -34,9 +35,6 @@ const LIST_BODY = {
 // lru-cache reads its clock from this object, which fake timers replace rather than patch.
 const lruClock = performance;
 
-const MCP_PRODUCT = { info: { code: "MCPServer", name: "MCP Server" } };
-const OTHER_PRODUCT = { info: { code: "OnlineMaps", name: "Map Display API" } };
-
 const UNAVAILABLE = {
   status: 503,
   body: {
@@ -49,18 +47,6 @@ const FORBIDDEN = {
   status: 403,
   body: { code: "permission_denied", message: "permission denied" },
 };
-
-function mcpBundle(id: string, overrides: Record<string, unknown> = {}) {
-  return {
-    id,
-    name: "Test Bundle",
-    type: "BUNDLE_TYPE_GENERIC",
-    isActive: true,
-    status: "BUNDLE_STATUS_ACTIVE",
-    products: [OTHER_PRODUCT, MCP_PRODUCT],
-    ...overrides,
-  };
-}
 
 function timeoutError(): Error {
   const error = new Error("The operation was aborted due to timeout");
@@ -101,10 +87,7 @@ function listProjectsResponse(pages: MockProject[][], body: Record<string, unkno
   const page = pages[pageIndex] ?? [];
   const hasMore = pageIndex < pages.length - 1;
   return jsonResponse({
-    projects: page.map(({ id, writable = true }) => ({
-      id,
-      permissions: { can_read: true, can_write: writable },
-    })),
+    projects: page.map(({ id, writable }) => projectSummary(id, writable)),
     ...(hasMore && { nextPageToken: `page-${pageIndex + 1}` }),
   });
 }
@@ -409,23 +392,30 @@ describe("McpProjectResolver", () => {
       expect(listBodies).toHaveLength(1);
     });
 
-    it("looks up again after invalidate", async () => {
+    it("answers with no project for 1 minute once ULS refused the scope", async () => {
+      useFakeClock();
       const { listBodies } = stubAccountApi(ONE_PROJECT);
 
       await resolve();
-      resolver.invalidate(USER);
-      await resolve();
+      resolver.rememberScopeRefused(USER);
+      await expect(resolve()).resolves.toEqual({ project: "none", reason: "scope-refused" });
+      vi.advanceTimersByTime(59_000);
+      await expect(resolve()).resolves.toMatchObject({ reason: "scope-refused" });
+      expect(listBodies).toHaveLength(1);
 
+      vi.advanceTimersByTime(2_000);
+      await expect(resolve()).resolves.toMatchObject({ project: "scoped" });
       expect(listBodies).toHaveLength(2);
     });
 
-    it("still answers the calls waiting on a lookup that invalidate interrupts", async () => {
+    it("still answers the calls waiting on a lookup when the scope is refused meanwhile", async () => {
       stubAccountApi([[{ id: "project-1", bundles: [mcpBundle("bundle-1")], delayMs: 20 }]]);
 
       const pending = resolve();
-      resolver.invalidate(USER);
+      resolver.rememberScopeRefused(USER);
 
       await expect(pending).resolves.toMatchObject({ project: "scoped" });
+      await expect(resolve()).resolves.toMatchObject({ reason: "scope-refused" });
     });
   });
 
