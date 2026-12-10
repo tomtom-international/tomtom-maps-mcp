@@ -15,8 +15,9 @@
  */
 
 import { setTimeout as sleep } from "node:timers/promises";
+import { LRUCache } from "lru-cache";
 import { upstreamFailuresTotal } from "../metrics/metrics";
-import { ErrorWithData, UnavailableError } from "../types/types";
+import { ErrorWithData, FaultError, UnavailableError } from "../types/types";
 import { kindForStatus } from "../utils/apiErrorHandler";
 import { fetch, readJson } from "../utils/http";
 import { logger } from "../utils/logger";
@@ -24,12 +25,21 @@ import { logger } from "../utils/logger";
 /** Product code marking a bundle as MCP-enabled (bundle type is BUNDLE_TYPE_GENERIC either way) */
 const MCP_PRODUCT_CODE = "MCPServer";
 
-const LIST_PROJECTS_PATH = "/project.v2.ProjectService/ListProjects";
-const GET_PROJECT_PATH = "/project.v2.ProjectService/GetProject";
+const LIST_PROJECTS_PATH = "/project.v3.ProjectService/ListProjects";
+const GET_PROJECT_PATH = "/project.v3.ProjectService/GetProject";
 
-/** Projects per ListProjects page; also bounds the account API's per-page OpenFGA permission check. */
-const PROJECTS_PAGE_SIZE = 10;
+/** The largest page project.v3 ListProjects serves; its permissions come in one batched OpenFGA call. */
+const PROJECTS_PAGE_SIZE = 200;
+/** GetProject calls in flight at once while looking for the MCP bundle. */
+const PROJECT_DETAIL_CONCURRENCY = 4;
+/** ULS refuses a key scoped to a project the user cannot write to, so only those are looked at. */
+const WRITE_PERMISSION = "can_write";
 const DEFAULT_RETRY_DELAY_MS = 200;
+
+const LOOKUP_CACHE_MAX_USERS = 10_000;
+const SCOPED_LOOKUP_TTL_MS = 5 * 60_000;
+/** Shorter, so a bundle attached to a project shows up sooner. */
+const NONE_LOOKUP_TTL_MS = 60_000;
 
 export interface McpProjectResolverConfig {
   /** Base URL for account/project endpoints (e.g. https://account.cx.tomtom.com) */
@@ -45,11 +55,16 @@ export interface McpProject {
 
 export type McpProjectLookup =
   | { project: "scoped"; mcpProject: McpProject }
-  | { project: "none"; reason: "no-projects" | "no-mcp-bundle" };
+  | { project: "none"; reason: "no-projects" | "no-writable-project" | "no-mcp-bundle" };
+
+/** Exchanges the user's token for an Account API token, called only when the lookup is not cached. */
+export type AccountTokenSource = () => Promise<string>;
 
 interface ProjectSummary {
   id: string;
   name?: string;
+  /** Keyed by ReBAC relation, such as `can_write`. */
+  permissions?: Record<string, boolean>;
 }
 
 interface ProjectsPage {
@@ -108,33 +123,72 @@ function upstreamRequestId(error: ConnectError | null): string | undefined {
 /**
  * Finds the user's project whose bundle contains the MCP Server product, using
  * the account gateway (Connect-go protocol):
- * 1. ListProjects, page by page — returns project summaries only (project.v2.Summary has no bundles)
- * 2. GetProject with with_products — populates project.bundles[].products
+ * 1. ListProjects, page by page, of active projects with the caller's permissions; summaries carry no bundles
+ * 2. GetProject with with_products, for the projects the user can write to: populates project.bundles[].products
  *
- * The first project (in ListProjects order) with an active MCP-enabled bundle wins,
+ * The first writable project (in ListProjects order) with an active MCP-enabled bundle wins,
  * so later pages are only fetched while no match has been found.
  */
 export class McpProjectResolver {
   private readonly accountApiBaseUrl: string;
   private readonly retryDelayMs: number;
+  // Per instance, so each replica sees a bundle change within its own TTL; a shared cache would make them agree.
+  private readonly lookups: LRUCache<string, McpProjectLookup, AccountTokenSource>;
 
   constructor(config: McpProjectResolverConfig) {
     this.accountApiBaseUrl = config.accountApiBaseUrl;
     this.retryDelayMs = config.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+    this.lookups = new LRUCache({
+      max: LOOKUP_CACHE_MAX_USERS,
+      ttl: SCOPED_LOOKUP_TTL_MS,
+      // invalidate() must not fail a lookup that concurrent requests are waiting on.
+      ignoreFetchAbort: true,
+      fetchMethod: async (_userKey, _stale, { options, context }) => {
+        const lookup = await this.lookUp(await context());
+        if (lookup.project === "none") options.ttl = NONE_LOOKUP_TTL_MS;
+        return lookup;
+      },
+    });
   }
 
-  async resolveMcpProject(accountToken: string): Promise<McpProjectLookup> {
+  /**
+   * The user's MCP project, cached per user; concurrent calls for one user share a lookup,
+   * and a failed lookup is not cached.
+   * @param userKey identifies the user across tokens, such as `${tid}:${oid}`
+   */
+  async resolveMcpProject(
+    userKey: string,
+    getAccountToken: AccountTokenSource
+  ): Promise<McpProjectLookup> {
+    const lookup = await this.lookups.fetch(userKey, { context: getAccountToken });
+    if (lookup === undefined) {
+      throw new FaultError("The MCP project lookup was abandoned", {}, { upstream: "account-api" });
+    }
+    return lookup;
+  }
+
+  /** Forgets a user's cached project, such as one ULS refused to scope a key to. */
+  invalidate(userKey: string): void {
+    this.lookups.delete(userKey);
+  }
+
+  private async lookUp(accountToken: string): Promise<McpProjectLookup> {
     let pageToken: string | undefined;
     let projectCount = 0;
+    let writableCount = 0;
 
     do {
       const page = await this.listProjectsPage(accountToken, pageToken);
       if (!page.ok) throw page.error;
 
       const projects = page.value.projects ?? [];
+      const writable = projects.filter(
+        (summary) => summary.permissions?.[WRITE_PERMISSION] === true
+      );
       projectCount += projects.length;
+      writableCount += writable.length;
 
-      const scan = await this.scanPage(accountToken, projects);
+      const scan = await this.scanPage(accountToken, writable);
       if (!scan.ok) throw scan.error;
       if (scan.value != null) return { project: "scoped", mcpProject: scan.value };
 
@@ -143,33 +197,41 @@ export class McpProjectResolver {
       pageToken = page.value.nextPageToken || undefined;
     } while (pageToken != null);
 
-    return { project: "none", reason: projectCount === 0 ? "no-projects" : "no-mcp-bundle" };
+    if (projectCount === 0) return { project: "none", reason: "no-projects" };
+    if (writableCount === 0) return { project: "none", reason: "no-writable-project" };
+    return { project: "none", reason: "no-mcp-bundle" };
   }
 
+  /** Fetches project details a chunk at a time, but decides in list order. */
   private async scanPage(
     token: string,
     projects: ProjectSummary[]
   ): Promise<Outcome<McpProject | null>> {
-    for (const summary of projects) {
-      const bundle = await this.findMcpBundle(token, summary.id);
+    for (let start = 0; start < projects.length; start += PROJECT_DETAIL_CONCURRENCY) {
+      const chunk = projects.slice(start, start + PROJECT_DETAIL_CONCURRENCY);
+      const details = await Promise.all(
+        chunk.map(async ({ id }) => ({
+          projectId: id,
+          bundle: await this.findMcpBundle(token, id),
+        }))
+      );
 
-      if (!bundle.ok) {
-        if (bundle.indeterminate) {
-          logger.warn(
-            { projectId: summary.id },
-            "Project detail unavailable, stopping lookup rather than scoping to a later project"
-          );
-          return bundle;
+      for (const { projectId, bundle } of details) {
+        if (!bundle.ok) {
+          if (bundle.indeterminate) {
+            logger.warn(
+              { projectId },
+              "Project detail unavailable, stopping lookup rather than scoping to a later project"
+            );
+            return bundle;
+          }
+          continue;
         }
-        continue;
-      }
 
-      if (bundle.value != null) {
-        logger.debug(
-          { projectId: summary.id, bundleId: bundle.value.id },
-          "Resolved MCP project and bundle"
-        );
-        return { ok: true, value: { projectId: summary.id, bundleId: bundle.value.id } };
+        if (bundle.value != null) {
+          logger.debug({ projectId, bundleId: bundle.value.id }, "Resolved MCP project and bundle");
+          return { ok: true, value: { projectId, bundleId: bundle.value.id } };
+        }
       }
     }
 
@@ -182,6 +244,8 @@ export class McpProjectResolver {
   ): Promise<Outcome<ProjectsPage>> {
     return this.connectRequest<ProjectsPage>(token, LIST_PROJECTS_PATH, {
       page_size: PROJECTS_PAGE_SIZE,
+      filter: { status: "PROJECT_STATUS_ACTIVE" },
+      with_permissions: true,
       ...(pageToken != null && { page_token: pageToken }),
     });
   }

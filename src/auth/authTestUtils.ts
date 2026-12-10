@@ -49,12 +49,14 @@ export async function signTestJwt(
     expirationTime?: string | number;
     audience?: string | null;
     tenantId?: string;
+    objectId?: string;
   } = {}
 ) {
   const authorizationServer = overrides.authorizationServer ?? TEST_AUTHORIZATION_SERVER;
   const jwt = new SignJWT({
     sub: "test-user",
     ...(overrides.tenantId && { tid: overrides.tenantId }),
+    ...(overrides.objectId && { oid: overrides.objectId }),
   })
     .setProtectedHeader({ alg: "ES256", kid: TEST_KID })
     .setIssuedAt()
