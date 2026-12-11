@@ -12,6 +12,13 @@
       "sourceType": "github",
       "skillPath": ".claude/skills/tomtom-maps-sdk-js/SKILL.md",
       "computedHash": "837a9249a4431ae89b9b908f341b7d8088727806705bd4cccecdd9eafa084f2a"
+    },
+    "tomtom-maps-sdk-js-feedback": {
+      "source": "tomtom-international/maps-sdk-js",
+      "ref": "v1.1.0",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/tomtom-maps-sdk-js-feedback/SKILL.md",
+      "computedHash": "29555aedcd448a9297aae0a8432ab08b7e813b29d1464fcdfea227a5bdf85a11"
     }
   }
 }
