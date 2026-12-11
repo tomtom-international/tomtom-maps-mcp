@@ -66,7 +66,7 @@ interface MockProject {
   bundles?: unknown[];
   errorStatus?: number;
   timesOut?: boolean;
-  /** Whether ListProjects reports `can_write` for the caller; true unless set. */
+  /** Whether ListProjects reports `project_can_write` for the caller; true unless set. */
   writable?: boolean;
   /** Holds the GetProject answer back, to answer out of list order. */
   delayMs?: number;
