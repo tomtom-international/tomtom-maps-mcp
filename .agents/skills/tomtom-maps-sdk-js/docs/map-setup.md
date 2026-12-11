@@ -243,6 +243,7 @@ const removeErrorHandler = map?.addErrorHandler((error) => {
 All map modules are async, and the factory name tells you who owns the layers being controlled:
 
 - **Data-owned** (`PlacesModule`, `RoutingModule`, `GeometriesModule`, `ReachableRangesModule`, `CustomGeoJSONModule`, `TrafficIncidentDetailsModule`, `TrafficAreaAnalyticsModule`) — `await Module.create(map, optionalConfig)`. Each call returns a **new independent instance** owning its own sources, layers and images, so several can coexist on one map, each managing its own data.
+- Call `module.remove()` when a data-owned instance is finished. It drops that instance's sources, layers, images and event handlers. The removed instance cannot be used again.
 - **Style-owned** (`BaseMapModule`, `POIsModule`, `TrafficFlowModule`, `TrafficIncidentsModule`, `TerrainModule`, `StylingFoundationsModule`) — `await Module.get(map, optionalConfig)`. These control layers the style already provides under fixed global IDs, so every instance is a handle on the **same shared state**. A config passed to a later `get()` replaces the one it holds, as `applyConfig` does (`StylingFoundationsModule` merges it, as `updateConfig` does).
 
 ```ts
@@ -301,21 +302,90 @@ setKnobs(places, placesKnobCatalogue, JSON.parse(saved));                       
 
 ### Appearance vocabulary — one name per concept
 
-A concept has the same name on every module that has it; a module missing from a row lacks it.
+A concept has the same name on every module that has it; a module missing from its list lacks it.
 
-| Concept | Name and rule | Where |
-|---|---|---|
-| Module colour | top-level `color`; unset → the map's accent (`colors.accent`, `map.mapColors.accent`) → module default; part colours override it | Routing `color` (under `layers.*`) · Geometries `color` (under `fill.palette`, `fill.color`, `line.color`, feature `color`) · Places `color` (under `icon.default.style.fillColor`, `label.color`, `layers.*`) |
-| Labels | `LabelConfig`: `size`, `color`, `haloColor`, `haloWidth`, `opacity`, `font`, plus the module's own content and placement, a `distance` or an `offset` | Places `label` (`PlaceLabelConfig`: `title`, `distance` from the icon in ems) · Routing `waypoints.label` (`WaypointLabelConfig`: `title`, `visible`), `summaryBubbles.label` (`SummaryBubbleLabelConfig`: `size`, `color`, `opacity`, typeface fields, `title`; no halo) · Reachable ranges `lineLabel` (`ReachableRangeLineLabelConfig`: `title` function) · Geometries `label` (`GeometryLabelConfig`: optional `title`, string or expression, default the feature's own `title`), and `lineLabel` (`GeometryLineLabelConfig`: the same `title`, `minZoom`, `symbolSpacing`, `offset` `[x, y]` ems) |
-| Multipliers | `*Factor`, clamped to a published range; a `*Preset` (`'s'`/`'m'`/`'l'`) picks the base | Routing `widthPreset` + `widthFactor`, `waypoints.sizePreset` + `waypoints.sizeFactor` (both 0.5–2), `sections.<type>.widthPreset` + `sections.<type>.widthFactor`, `sections.<type>.icon.sizeFactor` (0.25–2), `highlight.outline.widthFactor` (1–1.25), `highlight.section.outline.widthFactor` (0.5–2), `waypoints.highlight.sizeFactor` (1–1.5) · Geometries `highlight.fill.opacityFactor` (1–4), `highlight.line.widthFactor` (1–3) · TrafficIncidentDetails `highlight.line.widthFactor` (1–1.8), `highlight.unfocusedOpacityFactor` (0–1, the incidents outside the focus) · POIs `sizeFactor` (0.5–1.5) · traffic flow and incidents `widthFactor` (0.5–2), `opacityFactor` (0–1) · Styling Foundations `labels.sizeFactor`, `symbols.sizeFactor`, `roads.widthFactor` (0.5–1.5) |
-| Hovered and clicked look | one look for both, once a handler covers the feature or `setEventState` puts a state; `highlight` holds its factors, `1` draws the feature as any other; a MapLibre layer given in its place draws as given; a 3D building tells the two apart: `hover` and `click` each hold the colour it turns towards and its `intensity` | Routing `highlight.outline.widthFactor`, `waypoints.highlight.sizeFactor`, and `highlight.section.outline.color` + `highlight.section.outline.widthFactor` on the sections `setSectionFocus` rings · Geometries `highlight.fill.opacityFactor`, `highlight.line.widthFactor` · TrafficIncidentDetails `highlight.outline.color`, `highlight.line.widthFactor` (also the `setFocus` look; `highlight: false` off) · Places `layers.selected` · BaseMap `buildings3D.hover.color`, `buildings3D.click.intensity` · Landmarks 3D plugin `Buildings3D` / `Landmarks3D` `hover.color`, `click.intensity` |
-| Absolute units | MapLibre's name, in pixels; other units in the name; opacity 0–1; label offsets in ems | pixels: `LabelConfig.size`/`haloWidth`, Geometries `line.width`, `lineLabel.symbolSpacing` · metres: Area Analytics `height.maxMeters`/`height.minMeters`, per unit of the metric `height.metersPerUnit` · `TerrainModule` `elevation.exaggeration` (surface height) ≠ its `hillshade.intensity` (shading) |
-| Marker type / fill style / theme | *theme* = the map-wide look only | Places `markerType` (`placesMarkerTypes`) · Geometries `fill.style` (`geometryFillStyles`), per feature `properties.fillStyle` · Reachable ranges `fill.style` · Area Analytics `regionPolygon.fill.style` · map theme: `setMapColors` + map-theme plugin `deriveMapColors*` |
-| Fill colour vs palette | a colour field never takes a palette name | Geometries `fill.color` (colour or expression), `fill.palette` (your own CSS colours) · Reachable ranges `fill.palette` (your own CSS colours; unset, an accent-to-land ramp) · Area Analytics `metrics.<metric>.palette` (`areaAnalyticsPalettes`), `metrics.<metric>.colorStops` wins over it · Landmarks 3D: `Buildings3D` `walls.palette` (your own CSS colours or `colors.*` ids), `walls.paletteMode` (`paletteModes`: `pick` one colour per building, `blend` two neighbours), `walls.paletteIntensity`, `walls.variation`, the same three for `roofs.palette*` · `Landmarks3D` `palette`, `paletteMode`, `paletteIntensity`, `variation` |
-| Zoom thresholds | `minZoom` / `maxZoom` | Places `entryPoints.minZoom` · Geometries `lineLabel.minZoom` · Routing `sections.<type>.sign.minZoom`, `countryCrossings.minZoom`, `summaryBubbles.minZoom`/`maxZoom` · POIs `minZoom` · Terrain `hillshade.maxZoom` |
-| Borrowed looks | follow the knobs restyling what they borrow; a module setting wins | Places `base-map`/`circle-icon`/`pin-clustered`, Routing `sections.traffic` and `summaryBubbles`, TrafficIncidentDetails — knob list in `map-styling.md` |
-| Visibility | `visible` + `setVisible` + `isVisible`; `isVisible` is the setting, as the `visible` knob reads; data-owned: hiding keeps data, `show`/`clear` leave it hidden, `getShown` is what's shown; style-owned unset: `isVisible` reads what the style draws, traffic `false`; style-owned `getRenderedFeatures` is what its tiles render in view | all three on Places, Routing, Geometries, Reachable ranges, CustomGeoJSON, TrafficIncidentDetails, Area Analytics, POIs, traffic flow, traffic incidents (+ `icons.visible`, `setIconsVisible`, `isIconsVisible`) · BaseMap `visible`, `groups.<group>.visible`, `{ layerGroups }` · Routing per part too (`summaryBubbles.visible`, `countryCrossings.visible`, `sections.<type>.visible`) · Terrain `setHillshadeVisible`, `setElevationVisible` · Styling Foundations `view.sky.visible` |
-| Layer position | `beforeLayerConfig`: `'top'` or a named style layer, or a `{ all, <part> }` record (`PartsBeforeLayerConfig`) | Geometries `fill`/`line` · Routing `mainLines`/`instructionLines`/`icons` · Places `places`/`connections` · Reachable ranges `fill`/`line` · Area Analytics one part per display mode · TrafficIncidentDetails flat only · CustomGeoJSON module-wide and per layer, plus `{ layerID }` below a layer outside the style (`CustomGeoJSONBeforeLayerConfig`) |
+**Module colour** — top-level `color`; unset → the map's accent (`colors.accent`, `map.mapColors.accent`) → module default; part colours override it
+
+- Routing `color` (under `layers.*`)
+- Geometries `color` (under `fill.palette`, `fill.color`, `line.color`, feature `color`)
+- Places `color` (under `icon.default.style.fillColor`, `label.color`, `layers.*`)
+
+**Labels** — `LabelConfig`: `size`, `color`, `haloColor`, `haloWidth`, `opacity`, `font`, plus the module's own content and placement, a `distance` or an `offset`
+
+- Places `label` (`PlaceLabelConfig`: `title`, `distance` from the icon in ems)
+- Routing `waypoints.label` (`WaypointLabelConfig`: `title`, `visible`), `summaryBubbles.label` (`SummaryBubbleLabelConfig`: `size`, `color`, `opacity`, typeface fields, `title`; no halo)
+- Reachable ranges `lineLabel` (`ReachableRangeLineLabelConfig`: `title` function)
+- Geometries `label` (`GeometryLabelConfig`: optional `title`, string or expression, default the feature's own `title`), and `lineLabel` (`GeometryLineLabelConfig`: the same `title`, `minZoom`, `symbolSpacing`, `offset` `[x, y]` ems)
+
+**Multipliers** — `*Factor`, clamped to a published range; a `*Preset` (`'s'`/`'m'`/`'l'`) picks the base
+
+- Routing `widthPreset` + `widthFactor`, `waypoints.sizePreset` + `waypoints.sizeFactor` (both 0.5–2), `sections.<type>.widthPreset` + `sections.<type>.widthFactor`, `sections.<type>.icon.sizeFactor` (0.25–2), `highlight.outline.widthFactor` (1–1.25), `highlight.section.outline.widthFactor` (0.5–2), `waypoints.highlight.sizeFactor` (1–1.5)
+- Geometries `highlight.fill.opacityFactor` (1–4), `highlight.line.widthFactor` (1–3)
+- TrafficIncidentDetails `highlight.line.widthFactor` (1–1.8), `highlight.unfocusedOpacityFactor` (0–1, the incidents outside the focus)
+- POIs `sizeFactor` (0.5–1.5)
+- traffic flow and incidents `widthFactor` (0.5–2), `opacityFactor` (0–1)
+- Styling Foundations `labels.sizeFactor`, `symbols.sizeFactor`, `roads.widthFactor` (0.5–1.5)
+
+**Hovered and clicked look** — one look for both, once a handler covers the feature or `setEventState` puts a state; `highlight` holds its factors, `1` draws the feature as any other; a MapLibre layer given in its place draws as given; a 3D building tells the two apart: `hover` and `click` each hold the colour it turns towards and its `intensity`
+
+- Routing `highlight.outline.widthFactor`, `waypoints.highlight.sizeFactor`, and `highlight.section.outline.color` + `highlight.section.outline.widthFactor` on the sections `setSectionFocus` rings
+- Geometries `highlight.fill.opacityFactor`, `highlight.line.widthFactor`
+- TrafficIncidentDetails `highlight.outline.color`, `highlight.line.widthFactor` (also the `setFocus` look; `highlight: false` off)
+- Places `layers.selected`
+- BaseMap `buildings3D.hover.color`, `buildings3D.click.intensity`
+- Landmarks 3D plugin `Buildings3D` / `Landmarks3D` `hover.color`, `click.intensity`
+
+**Absolute units** — MapLibre's name, in pixels; other units in the name; opacity 0–1; label offsets in ems
+
+- pixels: `LabelConfig.size`/`haloWidth`, Geometries `line.width`, `lineLabel.symbolSpacing`
+- metres: Area Analytics `height.maxMeters`/`height.minMeters`, per unit of the metric `height.metersPerUnit`
+- `TerrainModule` `elevation.exaggeration` (surface height) ≠ its `hillshade.intensity` (shading)
+
+**Marker type / fill style / theme** — *theme* = the map-wide look only
+
+- Places `markerType` (`placesMarkerTypes`)
+- Geometries `fill.style` (`geometryFillStyles`), per feature `properties.fillStyle`
+- Reachable ranges `fill.style`
+- Area Analytics `regionPolygon.fill.style`
+- map theme: `setMapColors` + map-theme plugin `deriveMapColors*`
+
+**Fill colour vs palette** — a colour field never takes a palette name
+
+- Geometries `fill.color` (colour or expression), `fill.palette` (your own CSS colours)
+- Reachable ranges `fill.palette` (your own CSS colours; unset, an accent-to-land ramp)
+- Area Analytics `metrics.<metric>.palette` (`areaAnalyticsPalettes`), `metrics.<metric>.colorStops` wins over it
+- Landmarks 3D: `Buildings3D` `walls.palette` (your own CSS colours or `colors.*` ids), `walls.paletteMode` (`paletteModes`: `pick` one colour per building, `blend` two neighbours), `walls.paletteIntensity`, `walls.variation`, the same three for `roofs.palette*`
+- `Landmarks3D` `palette`, `paletteMode`, `paletteIntensity`, `variation`
+
+**Zoom thresholds** — `minZoom` / `maxZoom`
+
+- Places `entryPoints.minZoom`
+- Geometries `lineLabel.minZoom`
+- Routing `sections.<type>.sign.minZoom`, `countryCrossings.minZoom`, `summaryBubbles.minZoom`/`maxZoom`
+- POIs `minZoom`
+- Terrain `hillshade.maxZoom`
+
+**Borrowed looks** — follow the knobs restyling what they borrow; a module setting wins
+
+- Places `base-map`/`circle-icon`/`pin-clustered`, Routing `sections.traffic` and `summaryBubbles`, TrafficIncidentDetails — knob list in `map-styling.md`
+
+**Visibility** — `visible` + `setVisible` + `isVisible`; `isVisible` is the setting, as the `visible` knob reads; data-owned: hiding keeps data, `show`/`clear` leave it hidden, `getShown` is what's shown; style-owned unset: `isVisible` reads what the style draws, traffic `false`; style-owned `getRenderedFeatures` is what its tiles render in view
+
+- all three on Places, Routing, Geometries, Reachable ranges, CustomGeoJSON, TrafficIncidentDetails, Area Analytics, POIs, traffic flow, traffic incidents (+ `icons.visible`, `setIconsVisible`, `isIconsVisible`)
+- BaseMap `visible`, `groups.<group>.visible`, `{ layerGroups }`
+- Routing per part too (`summaryBubbles.visible`, `countryCrossings.visible`, `sections.<type>.visible`)
+- Terrain `setHillshadeVisible`, `setElevationVisible`
+- Styling Foundations `view.sky.visible`
+
+**Layer position** — `beforeLayerConfig`: `'top'` or a named style layer, or a `{ all, <part> }` record (`PartsBeforeLayerConfig`)
+
+- Geometries `fill`/`line`
+- Routing `mainLines`/`instructionLines`/`icons`
+- Places `places`/`connections`
+- Reachable ranges `fill`/`line`
+- Area Analytics one part per display mode
+- TrafficIncidentDetails flat only
+- CustomGeoJSON module-wide and per layer, plus `{ layerID }` below a layer outside the style (`CustomGeoJSONBeforeLayerConfig`)
 
 ### Every setting as data — `KnobEntry` and `KnobKind`
 
@@ -355,6 +425,12 @@ These functions work a knob by id on every module, `StylingFoundationsModule` an
 - `setKnobs(module, catalogue, values)` validates **every** value first, then applies them all in one
   config change (one `config-change`, one restyle); one refused value sets none. `values` is
   `KnobValues<CONFIG, ID>`: `{ [id]: value }`, each value typed from its path.
+- `setKnobs` **merges** into the current config; to apply a whole look, so that the knobs it leaves out
+  go back to the module's own value, pass `{ replace: true }`: `setKnobs(module, catalogue, values,
+  { replace: true })` unsets every knob of the catalogue `values` leaves out, in the same single
+  change. To keep one, such as `visible`, pass it: `{ ...look, visible: module.isVisible() }`.
+  Settings no knob covers stay. Not `resetConfig()` then `setKnobs`: two changes, and `visible`
+  resets in between.
 - `getKnob(module, catalogue, id)`: the value set, else the module's own (styling reads the loaded
   style), else the entry's `default`.
 - `resetKnob(module, catalogue, id)` unsets it and drops the objects it empties: set then reset
@@ -585,6 +661,16 @@ terrain.events.on('config-change', (config) => {}); // lifecycle events only: th
 - The surface reads `TERRAIN_SOURCE_ID`, a copy of `HILLSHADE_SOURCE_ID` the module adds when elevation is first enabled (MapLibre degrades both when they share one source). Don't `setTerrain` on `HILLSHADE_SOURCE_ID` yourself.
 - The shading's look (method, light direction, altitude and alignment, strength, max zoom, colours) is this module's too: `TerrainModule.get(map, { hillshade: { visible: true, intensity: 0.5, maxZoom: 22 } })` — standard styles fade the shading out by zoom 13, so city zooms need both. The sky above a tilted horizon is `view.sky.visible` (`map-styling.md`). `hillshade.intensity` is shading strength (0–1) and raises nothing; `elevation.exaggeration` is the vertical scale of the 3D surface (`1` = true elevation).
 - Basemap 3D buildings (`buildings3D` layer group) and the Landmarks 3D plugin's landmarks stand on the raised surface. So do its `Buildings3D` buildings and the textures and trees of its `GLSurfaces`.
+
+### Reading heights
+
+The module has no height query of its own. Show the 3D elevation, then call MapLibre's
+`map.mapLibreMap.queryTerrainElevation([lng, lat])`. It reads only the loaded elevation tiles, so fit
+the points in view and wait for `idle` first.
+
+- `null` while elevation is off. Heights are multiplied by `elevation.exaggeration`: keep it at `1` for true heights.
+- A point off the drawn tiles reads from a coarser loaded tile, so heights far from the view are coarse.
+- `0` where no elevation tile has loaded: treat it as possibly missing data, not sea level, and say so when the user asks for heights.
 
 ### Every knob as data — `terrainKnobCatalogue`
 

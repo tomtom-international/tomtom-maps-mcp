@@ -41,9 +41,9 @@ import "./styles.css";
 let map: TomTomMap | null = null;
 let mapInitPromise: Promise<void> | null = null;
 let activePopup: Popup | null = null;
-// The SDK removes no module, so each visualization's module outlives it, cleared
+// The module of the visualization shown, removed when the next one is drawn
 let shownModule: CustomGeoJSONModule | null = null;
-// Each render waits for the one before, so it clears that one's module rather than none
+// Each render waits for the one before, so it removes that one's module rather than none
 let rendering: Promise<void> = Promise.resolve();
 
 const app = new App({ name: "TomTom Data Viz", version: "1.0.0" });
@@ -113,7 +113,7 @@ async function doInitializeMap(): Promise<void> {
   });
 }
 
-async function clearLayers(): Promise<void> {
+function clearLayers(): void {
   document.getElementById("viz-title-overlay")?.remove();
   document.getElementById("viz-legend")?.remove();
 
@@ -124,7 +124,7 @@ async function clearLayers(): Promise<void> {
 
   const module = shownModule;
   shownModule = null;
-  await module?.clear();
+  module?.remove();
 }
 
 function buildPopupHtml(
@@ -310,7 +310,7 @@ function renderVisualization(vizData: VizData): Promise<void> {
 async function drawVisualization(vizData: VizData): Promise<void> {
   if (!map) return;
 
-  await clearLayers();
+  clearLayers();
 
   const { title, bbox } = vizData;
 
@@ -393,7 +393,7 @@ app.ontoolresult = async (r) => {
 
 app.onteardown = async () => {
   await rendering.catch(() => undefined);
-  await clearLayers();
+  clearLayers();
   return {};
 };
 

@@ -98,7 +98,7 @@ map.mapColors.accent;                             // what routes and areas draw 
 
 ## Agent-toolkit
 
-`setMapStyling({ theme: { colors: string[] } | { imageUrl: string } })`, either with an optional `mode` — applied after `preset`, before `set`, so `set: { 'colors.water': … }` still overrides one role. `imageUrl` must be http(s). The result carries `themeColors` (role → colour), and `switchedStyle` when the theme came out the other light/dark than the loaded standard style and the tool switched to its variant (satellite is left as it is); an unreadable image lands in `rejected`, not as a tool error. There is no website tool: the LLM turns the site or mood into colours itself.
+`setMapStyling({ theme: { colors: string[] } | { imageUrl: string } })`, either with an optional `mode` — applied after `preset`, before `set`, so `set: { 'colors.water': … }` still overrides one role. `imageUrl` must be http(s). The result carries `themeColors` (role → colour), and `switchedStyle` when the theme came out the other light/dark than the loaded standard style and the tool switched to its variant (satellite is left as it is, and so is a `styleId` the same call sets); an unreadable image lands in `rejected`, not as a tool error. There is no website tool: the LLM turns the site or mood into colours itself.
 
 ## Gotchas
 

@@ -88,6 +88,10 @@ await routingModule.selectRoute(1);
 routingModule.events.mainLines
     .where((feature) => feature.properties.routeState === 'deselected')
     .on('click', (feature) => routingModule.selectRoute(feature.properties.index));
+
+// selectRoute changes the selected route for every caller (this click, your code, the agent toolkit);
+// to follow it, listen to route-selection, not to your own calls. showRoutes doesn't fire it.
+routingModule.events.on('route-selection', ({ routeIndex }) => routeList.markSelected(routeIndex));
 ```
 
 To say what sets each route apart, read its `sections.distinct` (filled on every route when there are two or more)
@@ -244,6 +248,11 @@ const routes = await calculateRoute({
 `vehicle` is weight, heading (`state.heading`, `calculateRoute` only) and these restrictions. There
 is no engine, consumption model, charge or fuel state, and no long-distance EV routing with charging
 stops: asked for one, say the SDK does not plan it.
+
+Routes carry no elevation profile. Height samples come from TerrainModule on loaded terrain tiles, not
+from the route: read them at points of the route geometry as `map-setup.md` § TerrainModule › Reading
+heights says. Fit the whole route in view first, since a long route still gets coarse samples. Say so
+when asked for a height profile.
 
 **No truck routing on v3.** `travelMode` is `'car'` only, and `weightKG` is the only dimension. Both
 endpoints (routing and reachable range) answer:
@@ -774,7 +783,11 @@ the route line to the other at runtime.
 Not every type answers to every knob, and the config type says so: `traffic` colours its line by
 `magnitudeOfDelay` and takes its icons from the incident data, so `sections.traffic.color` is a
 compile error, not a setting that draws nothing. The delay colours follow the incident colour
-styling knobs live (`map-styling.md` § Borrowed looks). `speedLimit` draws no line at all, so it takes
+styling knobs live (`map-styling.md` § Borrowed looks). Its cause icon and jam pill are placed and sized as
+`TrafficIncidentDetailsModule` places them, the delay in the jam marker text colour of the traffic incidents part
+the style loads, not of the map's theme (`streetSatellite` is dark but loads the light part, so dark text);
+`layers.sections.traffic.routeIncidentJamSymbol.paint['text-color']` overrides it.
+`speedLimit` draws no line at all, so it takes
 only `visible` and `sign`. `sectionSupportsKnob(type, knob)` reports the same
 at runtime, for a panel that builds its controls from the type, and narrows `type` to
 `SectionTypeWithKnob<knob>`, so `` knobEntryOf(routingKnobCatalogue, `sections.${type}.sign.minZoom`) `` compiles. `sectionDrawsByDefault(type)` says
@@ -1287,7 +1300,7 @@ geometriesModule.updateConfig({
 - **`fill.style`** (`GeometryFillStyle`: `'filled'` | `'outline'` | `'inverted'`) — config-wide, or per feature in `properties.fillStyle`; `'outline'` only sets the defaults of `fill.opacity`, `line.width` and `line.opacity` (and the grey at the end of the border's colour chain), so an explicit value still wins; `fillStyledGeometryConfig({ palette?, beforeLayerConfig? })` styles mixed fill styles in one module, and draws the border labels too.
 - **Ids**: `setEventState({ id })` and the handlers go by `properties.id`, generated when a feature lacks one; a top-level `feature.id` (a `geometryData` result's) is ignored.
 - **Hovered or clicked** (with any handler, or `setEventState`): a denser fill and a wider border, in the geometry's own colour — `highlight.fill.opacityFactor` (default 2, clamped 1–4, at most opaque) and `highlight.line.widthFactor` (1.75, 1–3) times the opacity and width in force, a configured `fill.opacity` / `line.width` included. Set both to `1` to keep the look fixed. A `layers.line` `line-width` is drawn as given in every state.
-- **`label`** (`GeometryLabelConfig`) styles the center label, `updateConfig({ label })` at runtime (it replaces the whole label); **`lineLabel`** (`GeometryLineLabelConfig`, adding `minZoom`, `symbolSpacing`, `offset`) draws along the border only when set — `{}` for defaults. Both take `title` (string or expression, default `['get', 'title']`) and `LabelConfig`: `size`, `color`, `haloColor`, `haloWidth`, `opacity`, `font`.
+- **`label`** (`GeometryLabelConfig`) styles the center label, `updateConfig({ label })` at runtime (it replaces the whole label). The label sits at `properties.placeCoordinates`, otherwise at a point inside a Polygon or the center of a MultiPolygon's longest outer ring; an `'inverted'` geometry without `placeCoordinates` has none; **`lineLabel`** (`GeometryLineLabelConfig`, adding `minZoom`, `symbolSpacing`, `offset`) draws along the border only when set — `{}` for defaults. Both take `title` (string or expression, default `['get', 'title']`) and `LabelConfig`: `size`, `color`, `haloColor`, `haloWidth`, `opacity`, `font`.
 
 ### Every knob as data — `geometriesKnobCatalogue`
 
@@ -1351,7 +1364,7 @@ const config: GeometriesModuleConfig = { line: { width: width?.range?.max } };
 - `maxAlternatives: 2` returns up to 3 routes; index 0 is the recommended route
 - The `tollRoads` overlay draws the `tollRoad` sections, not the `toll` ones — every charged stretch, vignette motorways and city charge zones included, all with the toll-plaza icon
 - `leg.originalWaypointIndex` is `undefined` on the final leg and on legs ending somewhere the caller did not ask for — handle it rather than assuming a number
-- `selectRoute(routeIndex)` highlights an alternative without recalculating
+- `selectRoute(routeIndex)` highlights an alternative without recalculating; follow the selection with `events.on('route-selection', …)`, whoever calls it
 - `SELECTED_ROUTE_FILTER` is a MapLibre filter expression — use it in `additional` layers to limit them to the active route
 - `MIDDLE_INDEX` is the `indexType` value for intermediate stops (not a number — compare with `===`)
 - Every point in `locations` ends a leg and draws a numbered pin — three points give two legs. A path's endpoints count too, so there is no way to shape a route without adding waypoints

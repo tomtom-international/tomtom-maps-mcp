@@ -13,6 +13,8 @@ import {
     trafficIncidentsKnobCatalogue,
 } from '@tomtom-org/maps-sdk/map';
 import { trafficIncidentDetails, trafficAreaAnalytics, geocodeOne, geometryData } from '@tomtom-org/maps-sdk/services';
+import { areaAnalyticsDays, latestAreaAnalyticsDay } from '@tomtom-org/maps-sdk/services';
+import { areaAnalyticsTiles, compareAreaAnalytics, localDayHour, speedRatio, tileAt, usualAt } from '@tomtom-org/maps-sdk/core';
 ```
 
 > **Two incident modules, two different jobs.** `TrafficIncidentsModule` is the **vector-tile overlay** — live data baked into the map style, no fetch needed; you toggle visibility and filter. `TrafficIncidentDetailsModule` is the **GeoJSON renderer for the `trafficIncidentDetails()` service** — *you* fetch a snapshot, *you* hand it to `show()`, and you can highlight a subset via `setFocus()`. Use the tile module for "show me live traffic"; the details module when the app needs the structured data (ids, delays, geometry) *and* renders exactly what it fetched.
@@ -208,7 +210,7 @@ incidentDetailsModule.updateConfig({ line: { opacity: 1 } }); // live
 
 ### Layer overrides — `layers`
 
-A partial MapLibre layer per layer the module draws, bottom to top (`TrafficIncidentDetailsLayersConfig`): `highlightHalo`, `outline`, `innerSolid`, `innerChevron`, `innerPattern`, `incidentMarker`, `jamMarker`, `closedRoadMarker`. `paint`/`layout` merge per property and win over the incident colours and the highlight; a `beforeID` is ignored; `layout.visibility: 'none'` keeps that layer hidden while the module is shown.
+A partial MapLibre layer per layer the module draws, bottom to top (`TrafficIncidentDetailsLayersConfig`): `highlightHalo`, `outline`, `innerSolid`, `innerChevron`, `innerPattern`, `incidentMarker`, `jamMarker`, `closedRoadMarker`. `paint`/`layout` merge per property and win over the incident colours and the highlight; a `beforeID` is ignored; `layout.visibility: 'none'` keeps that layer hidden while the module is shown. The jam delay text defaults to the jam marker text colour of the traffic incidents part the style loads, not of the map's theme (`streetSatellite` is dark but loads the light part, so dark text); `jamMarker.paint['text-color']` overrides it.
 
 ```ts
 incidentDetailsModule.updateConfig({
@@ -333,25 +335,29 @@ const analytics = await trafficAreaAnalytics({
     endDate:   '2024-08-07',          // 1–31 days after startDate; use days: [] for non-consecutive
     metrics: ['speed', 'congestionLevel', 'freeFlowSpeed', 'travelTime'],  // or 'all'
     functionalRoadClasses: ['MOTORWAY', 'MAJOR_ROAD', 'SECONDARY_ROAD'],  // or 'all'; the importable `functionalRoadClasses` lists every class
-    hours: [5, 6, 7, 15, 16],         // UTC: Amsterdam's rush hours in summer time (UTC+2), or 'all'
+    hours: [7, 8, 9, 17, 18],         // local to timeZone, or 'all'
+    timeZone: 'Europe/Amsterdam',     // optional IANA zone: hours, dates and every result time local to it; default UTC
     geometry: boundary.features[0].geometry,
 });
 
 // 3. Access results
 analytics.properties.ranges.congestionLevel; // { min, max } over the tiles
+analytics.properties.days;  // every analysed day, oldest first, Date at midnight UTC of the (local) calendar day (optional in the type, always set)
+analytics.properties.hours; // the requested hours, ascending (optional in the type, always set)
 const region = analytics.features[0].properties;
 
 const { speed, congestionLevel, freeFlowSpeed, travelTime } = region.baseData;
 
 // Each granularity has its own entry type (AreaAnalyticsDailyEntry, AreaAnalyticsHourlyEntry, ...) with its time
-// identifiers always set. `date` is midnight UTC; `hourly` spans every day of the range, so read `date` with `hour`.
+// identifiers always set. Labels are local to `timeZone` (UTC without one); a Date holds the label in its UTC fields,
+// so read it with toISOString()/getUTCHours(). `hourly` spans every day of the range, so read `date` with `hour`.
 region.timedData.daily?.forEach((entry) => {
     console.log(entry.date.toISOString().slice(0, 10), entry.speed, entry.congestionLevel);
 });
 region.timedData.hourly?.forEach((entry) => {
     console.log(entry.date.toISOString().slice(0, 10), entry.hour, entry.speed);
 });
-// Average week, Monday first: day 1 (Monday)–7 (Sunday) and hour 0–23 per entry, in UTC. Only buckets with
+// Average week, Monday first: day 1 (Monday)–7 (Sunday) and hour 0–23 per entry, on the same clock. Only buckets with
 // data appear (fewer than 168 for a short range or an `hours` filter), so filter on day/hour, never index.
 region.timedData.average?.forEach((entry) => {
     console.log(entry.day, entry.hour, entry.congestionLevel);
@@ -361,6 +367,39 @@ region.tiledData?.tiles.forEach((tile) => {
     const [lon, lat] = tile.tileCentre;
     console.log(`[${lon}, ${lat}]: congestion=${tile.congestionLevel}%`);
 });
+```
+
+### Result helpers — days, usual traffic, tiles, comparisons
+
+```ts
+// services: days to pass as `days`. Last 1–4 weeks (weeks: 1 | 2 | 3 | 4, default 4, within the 31-day span) up to
+// endDate (default latestAreaAnalyticsDay(timeZone), 'YYYY-MM-DD'), kept to weekdays (1 = Monday … 7 = Sunday),
+// minus exclude; chronological. Returns [] when everything is filtered out — the service rejects an empty days list.
+const days = areaAnalyticsDays({ weeks: 4, weekdays: [1, 2, 3, 4, 5], exclude: ['2024-08-15'], timeZone: 'Europe/Amsterdam' });
+// The latest day that always has data, which an omitted endDate defaults to: 3 UTC days ago, or 4 with a timeZone,
+// as the service takes local days only before its latest UTC day. Unknown zone throws RangeError.
+latestAreaAnalyticsDay('America/Los_Angeles'); // latestAreaAnalyticsDay(timeZone?, now?)
+
+// core: the average-week entry for a moment, read in timeZone (default: the region's echoed timezone, else 'UTC')
+const usual = usualAt(analytics.features[0], new Date()); // AreaAnalyticsAverageEntry | undefined
+localDayHour(new Date(), 'America/Los_Angeles');          // { day: 1–7, hour: 0–23 }; unknown zone throws RangeError
+
+// core: tiles as a Point FeatureCollection. Each feature: stable `id` from its rounded centre ('tile-4.88582-52.36032',
+// the same on every request over the same grid), the metrics, `ratio` (speed ÷ freeFlowSpeed, 2 decimals, when both),
+// `congestionPercentile` (share of the region's other tiles with a lower level, 0–100; ties share one, so tiles tied
+// at the highest level get less than 100; absent when < 2 tiles have congestion).
+const tiles = areaAnalyticsTiles(analytics);
+tiles.properties.tileSizeMeters;            // grid spacing, larger of N–S and E–W; 0 for a single tile
+const tile = tileAt(tiles, [4.8897, 52.3731]); // nearest centre, within half the grid's step on each axis
+// (tileSizeMeters for an axis with no step; a lone tile holds only its centre), else undefined
+speedRatio(analytics.features[0].properties.baseData); // speed ÷ freeFlowSpeed, 2 decimals; undefined without both or a 0 free flow
+
+// core: subject vs baseline region. Per metric both have: { subject, baseline, change, changePercent? } — change =
+// subject − baseline, changePercent of the baseline (absent for a 0 baseline), both to 1 decimal.
+// `average`: the weekday-hours both average weeks have, Monday first, then by hour.
+const comparison = compareAreaAnalytics(thisMonth.features[0], lastMonth.features[0]);
+comparison.baseData.speed?.changePercent;
+comparison.average[0]; // { day, hour, speed?: AreaAnalyticsMetricChange, ... }
 ```
 
 Metrics (`metrics`, `areaAnalyticsMetricKeys`): `'speed'` (km/h), `'freeFlowSpeed'` (km/h), `'congestionLevel'` (%), `'travelTime'` (minutes per 10 km), `'networkLength'` (m), or `'all'` for all five
@@ -607,8 +646,9 @@ Not in it: `colorStops` (set them through `setColorStops` or the config), `befor
 - `TrafficIncidentDetailsModule` click handlers receive the *typed* `TrafficIncident` (Date / array / object properties preserved) — not the flattened MapLibre feature
 - Stacked incidents on `TrafficIncidentDetailsModule`: MapLibre's symbol collision keeps only the icon of the longest delay visible, so hover/click can't reach the others. Query the `FeatureCollection` you passed to `show()` directly when you need every incident at a point
 - `TrafficAreaAnalyticsModule.applyConfig` replaces the configuration, and `updateConfig({ metrics })` replaces the whole per-metric record — to change one metric and keep the others, use `setPalette` / `setColorStops` / `setHeight` / `setFilters` with that metric (`setPalette('heat', ['speed'])`). `AREA_ANALYTICS_DEFAULTS` holds every default, to read or spread as a base
-- `trafficAreaAnalytics` requires either `startDate` (+ optional `endDate`) or `days` — not both; `endDate` must be 1 to 31 UTC calendar days after `startDate`, so `startDate` equal to `endDate` fails validation, and so does a `startDate` more than 34 days ago with `endDate` omitted
+- `trafficAreaAnalytics` requires either `startDate` (+ optional `endDate`) or `days` — not both; `endDate` must be 1 to 31 calendar days after `startDate`, so `startDate` equal to `endDate` fails validation, and so does a `startDate` more than 34 days ago with `endDate` omitted
 - `trafficAreaAnalytics` `timedData.weekly` entries count `week` in the ISO 8601 year, which `year` holds: the week from Monday 30 December 2024 is `{ year: 2025, week: 1 }`
-- `trafficAreaAnalytics` `anomalies` is keyed by metric (`anomalies.speed`); each anomaly is a run of UTC hours whose `endDate` is the hour after the last one, and its `labels` are the names of the public holidays it overlaps. It is currently always empty: the service detects anomalies only over 35 days or more, beyond a request's 31-day limit
-- `trafficAreaAnalytics` `endDate` and every `days` entry must be at least 2 days before today (e.g., if today is `2024-03-18`, latest valid `endDate` is `'2024-03-16'`); an omitted `endDate` defaults to 3 days before today, the latest date that always has data
+- `trafficAreaAnalytics` `anomalies` is keyed by metric (`anomalies.speed`); each anomaly is a run of hours (local to `timeZone`, else UTC) whose `endDate` is the hour after the last one, and its `labels` are the names of the public holidays it overlaps. It is currently always empty: the service detects anomalies only over 35 days or more, beyond a request's 31-day limit
+- `trafficAreaAnalytics` `timeZone` must be an IANA zone the runtime's `Intl` knows (`'Europe/Amsterdam'`), or validation fails before the request; without it, `hours`, dates and every result label are UTC
+- `trafficAreaAnalytics` `endDate` and every `days` entry must be at least 2 days before today (e.g., if today is `2024-03-18`, latest valid `endDate` is `'2024-03-16'`); with a `timeZone`, at least 4 days, as the service takes local days only before its latest UTC day, which it publishes 24 to 48 hours late; an omitted `endDate` defaults to `latestAreaAnalyticsDay(timeZone)`, the latest date that always has data: 3 days before today, or 4 with a `timeZone`
 - `trafficAreaAnalytics` requires a **MOVE Portal API key** (different from standard TomTom API key, 30-day free trial on a new MOVE account); a `401`/`403` on this service means the Maps key went out. Keep the Maps key in `TomTomConfig` and override per-call: `trafficAreaAnalytics({ apiKey: MOVE_PORTAL_KEY, ... })` — see `services-config.md` § Per-call overrides

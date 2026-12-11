@@ -241,8 +241,8 @@ incidents: {
 },
 ```
 
-- Fixed at creation; recreate the module to change them.
-- Clusters are synthetic and not in the shown features: in `events.<name>.on('click', (feature) => …)`, `feature` is then the rendered MapLibre cluster feature, its `properties` carrying `cluster: true`, `cluster_id`, `point_count`, `point_count_abbreviated`.
+- Fixed at creation. To change them, call `remove()` and create a new module, as Updating layers at runtime describes.
+- Clusters are synthetic and not in the shown features: in `events.<name>.on('click', (feature) => …)`, `feature` is then the rendered MapLibre cluster feature, its `properties` carrying `cluster: true`, `cluster_id`, `point_count`, `point_count_abbreviated`. Its type still names the source's feature, so check `properties.cluster === true && properties.cluster_id !== undefined` before reading your own properties; a `cluster` property of your own alone does not make a cluster.
 
 ---
 
@@ -272,7 +272,7 @@ module.applyConfig({
 });
 ```
 
-Not supported: adding or removing source names, changing a `sourceID` or `cluster` — recreate the module.
+Not supported: adding or removing source names, changing a `sourceID` or `cluster`. Call `remove()` on the first module before you create the next one. It removes the first module's sources, layers, images and style handler. If you set a `sourceID` or a layer `id`, you can reuse it after `remove()`. Omit `sourceID` and each instance gets its own (`custom-geojson-${instanceIndex}-${sourceName}`).
 `applyConfig` throws on changed source names or a changed `sourceID`, before changing anything.
 
 ---

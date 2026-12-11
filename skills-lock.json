@@ -8,10 +8,10 @@
     },
     "tomtom-maps-sdk-js": {
       "source": "tomtom-international/maps-sdk-js",
-      "ref": "v1.0.0",
+      "ref": "v1.1.0",
       "sourceType": "github",
       "skillPath": ".claude/skills/tomtom-maps-sdk-js/SKILL.md",
-      "computedHash": "e2cd4d9cf0acec6f98f3a993092a4ae4a24fde0b7d87458f06a6ff8486aa9ec1"
+      "computedHash": "837a9249a4431ae89b9b908f341b7d8088727806705bd4cccecdd9eafa084f2a"
     }
   }
 }

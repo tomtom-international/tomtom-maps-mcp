@@ -26,9 +26,9 @@ let map: TomTomMap | null = null;
 let mapReady = false;
 let pendingData: MapState | null = null;
 let activePopup: Popup | null = null;
-// The SDK removes no module, so each map state's module outlives it, cleared
+// The module of the map state shown, removed when the next one is drawn
 let shownModule: CustomGeoJSONModule | null = null;
-// Each draw waits for the one before, so it clears that one's module rather than none
+// Each draw waits for the one before, so it removes that one's module rather than none
 let drawing: Promise<void> = Promise.resolve();
 let polygonLabelMarkers: Marker[] = [];
 let trafficIncidentsModule: TrafficIncidentsModule | null = null;
@@ -455,14 +455,14 @@ function redraw(mapState: MapState): Promise<void> {
   drawing = drawing
     .catch(() => undefined)
     .then(async () => {
-      await clearMap();
+      clearMap();
       await drawMapState(mapState);
     });
   return drawing;
 }
 
-/** Removes the popup and the polygon labels, and clears the shown map state. */
-async function clearMap(): Promise<void> {
+/** Removes the popup, the polygon labels and the shown map state's module. */
+function clearMap(): void {
   if (activePopup) {
     activePopup.remove();
     activePopup = null;
@@ -472,7 +472,7 @@ async function clearMap(): Promise<void> {
 
   const module = shownModule;
   shownModule = null;
-  await module?.clear();
+  module?.remove();
 }
 
 /**
@@ -522,7 +522,7 @@ app.onteardown = async () => {
     trafficIncidentsModule = null;
   }
   await drawing.catch(() => undefined);
-  await clearMap();
+  clearMap();
   return {};
 };
 

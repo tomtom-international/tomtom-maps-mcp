@@ -31,6 +31,7 @@ import {
     setKnobs,
     getStyleColor,
     applyMapPreset,
+    clearMapPreset,
     mapPresetCatalogue,
     mapPresetIds,
 } from '@tomtom-org/maps-sdk/map';
@@ -216,7 +217,7 @@ To light a layer of your own from the same direction, `getMapLight(map)` returns
 
 Gotcha: the globe flattens to Mercator between zoom 11–12 by design.
 
-## Presets — `applyMapPreset(map, id, { merge? })`
+## Presets — `applyMapPreset(map, id, { merge? })`, `clearMapPreset(map)`
 
 Named bundles of knob settings across the modules that hold the look: this one, `BaseMapModule`'s road parts and `POIsModule`'s look. `mapPresetCatalogue` (`MapPreset[]`) lists them with their `settings` (`MapPresetSettings`: `stylingFoundations`, `baseMap`, `pois`, each by that module's own catalogue ids); `mapPresetIds` / `MapPresetId` name them. Presets leave whole layer groups (buildings, shields) as the style ships them.
 
@@ -230,10 +231,12 @@ Named bundles of knob settings across the modules that hold the look: this one, 
 ```ts
 await applyMapPreset(map, 'data-viz');                // resets the knobs the presets set, then applies this one
 await applyMapPreset(map, 'globe', { merge: true });  // lays over current settings
+await clearMapPreset(map);                            // back to no preset: the "Default" entry of a picker
 ```
 
 - Async: it creates the modules the map lacks (`StylingFoundationsModule`, `BaseMapModule`, `POIsModule`) — `get()` returns those same instances.
 - Without `merge`, only the knobs some preset sets are reset first; your other settings stay.
+- `clearMapPreset(map)` is that reset alone: clearing the preset resets the knobs any preset sets, and leaves the others as you set them — `groups.buildings3D.visible` included, so never reach for `resetConfig()` on the three modules for a "Default" entry. A knob a preset sets goes back even if the user set it by hand; a module with nothing to reset fires no `config-change`.
 - An unknown id throws `Error` listing `mapPresetIds`; `MapPresetId` is their union, `MapPreset` a catalogue entry.
 
 Agent toolkit: `setMapStyling({ preset: 'data-viz' })`. For dimming/desaturating the base map itself, pair with the map-effects plugin (`map-effects.md`).
