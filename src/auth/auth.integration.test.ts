@@ -32,6 +32,7 @@ import {
   signTestJwt,
   TEST_AUDIENCE,
   TEST_JWKS_URI,
+  ciamIssuer,
 } from "./authTestUtils";
 import { buildClientMetadataUrl } from "./clientMetadata";
 
@@ -189,7 +190,7 @@ describe("HTTP Server Integration - Authentication", () => {
 
   it("rejects a Bearer token issued for another audience with a challenge", async () => {
     const otherAudienceToken = await signTestJwt(TEST_PRIVATE_KEY, {
-      issuer: "https://test-tenant-id.ciamlogin.com/test-tenant-id/v2.0",
+      issuer: ciamIssuer("test-tenant-id"),
       audience: "another-tomtom-app",
     });
     const response = await postMcpListTools({
@@ -270,7 +271,7 @@ const TEST_API_KEY = "test-api-key";
 
 const { privateKey: TEST_PRIVATE_KEY, publicJwk: TEST_PUBLIC_JWK } = await generateTestKeyPair();
 const SIGNED_BEARER_TOKEN = await signTestJwt(TEST_PRIVATE_KEY, {
-  issuer: "https://test-tenant-id.ciamlogin.com/test-tenant-id/v2.0",
+  issuer: ciamIssuer("test-tenant-id"),
 });
 
 const ULS_TOKEN_ENDPOINT = "https://uls-mock.test.example.com/token";
