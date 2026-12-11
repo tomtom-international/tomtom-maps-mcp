@@ -68,6 +68,14 @@ What the server logs about app data, one line per event, with the tool, the clie
 - `App data fetch failed` (warn): a tool other than `tomtom-data-viz`, arguments it rejects, or a run that failed.
 - `App drawn` (info) and `App failed` (warn): what each widget reports to `tomtom-report-app-status`, with the data's `source`, the failing `stage` and the time taken.
 
+## Sign-in
+
+**MCP project**
+The first active project a signed-in user can write to whose active bundle holds the MCP Server product. Over HTTP, an OAuth user's API key is scoped to it and that bundle (`src/auth/mcpProjectResolver.ts`), and each pod remembers it per user for a few minutes.
+
+**Freemium key**
+The API key ULS issues a signed-in user without a project scope. A user gets it when they have no MCP project, when the lookup fails, or when ULS refuses the scope.
+
 ## Logs
 
 **Request context**

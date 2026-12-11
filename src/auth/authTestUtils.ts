@@ -32,6 +32,34 @@ export const TEST_JWT_VERIFIER_CONFIG: JwtVerifierConfig = {
 };
 const TEST_KID = "test-key";
 
+/** The issuer of tokens from an External ID (CIAM) tenant, for B2C and PAYG users. */
+export const ciamIssuer = (tenantId: string) =>
+  `https://${tenantId}.ciamlogin.com/${tenantId}/v2.0`;
+/** The issuer of tokens from the workforce (B2B) tenant. */
+export const workforceIssuer = (tenantId: string) =>
+  `https://login.microsoftonline.com/${tenantId}/v2.0`;
+
+const MCP_PRODUCT = { info: { code: "MCPServer", name: "MCP Server" } };
+export const OTHER_PRODUCT = { info: { code: "OnlineMaps", name: "Map Display API" } };
+
+/** A project.v3 bundle holding the MCP Server product, as GetProject with with_products returns it. */
+export function mcpBundle(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    name: "Test Bundle",
+    type: "BUNDLE_TYPE_GENERIC",
+    isActive: true,
+    status: "BUNDLE_STATUS_ACTIVE",
+    products: [OTHER_PRODUCT, MCP_PRODUCT],
+    ...overrides,
+  };
+}
+
+/** A project summary as project.v3 ListProjects returns it with with_permissions. */
+export function projectSummary(id: string, writable = true) {
+  return { id, permissions: { project_can_read: true, project_can_write: writable } };
+}
+
 export async function generateTestKeyPair() {
   const { publicKey, privateKey } = await generateKeyPair("ES256");
   const publicJwk = await exportJWK(publicKey);
@@ -49,12 +77,14 @@ export async function signTestJwt(
     expirationTime?: string | number;
     audience?: string | null;
     tenantId?: string;
+    objectId?: string;
   } = {}
 ) {
   const authorizationServer = overrides.authorizationServer ?? TEST_AUTHORIZATION_SERVER;
   const jwt = new SignJWT({
     sub: "test-user",
     ...(overrides.tenantId && { tid: overrides.tenantId }),
+    ...(overrides.objectId && { oid: overrides.objectId }),
   })
     .setProtectedHeader({ alg: "ES256", kid: TEST_KID })
     .setIssuedAt()

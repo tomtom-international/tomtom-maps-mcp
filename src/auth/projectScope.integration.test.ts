@@ -14,16 +14,21 @@
  * limitations under the License.
  */
 
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENDPOINT_MCP } from "../constants";
 import { createHttpServer, type HttpServerResult } from "../indexHttp";
 import { logger } from "../utils/logger";
 import {
+  ciamIssuer,
   generateTestKeyPair,
   makeJwksResponse,
+  mcpBundle,
+  projectSummary,
   resolveUrl,
   signTestJwt,
   TEST_AUDIENCE,
+  workforceIssuer,
 } from "./authTestUtils";
 
 const TEST_PORT = 3994;
@@ -33,14 +38,20 @@ const ULS_TOKEN_ENDPOINT = "https://uls-mock.test.example.com/token";
 const ACCOUNT_API = "https://account-mock.test.example.com";
 
 const { privateKey, publicJwk } = await generateTestKeyPair();
-const WORKFORCE_TOKEN = await signTestJwt(privateKey, {
-  issuer: `https://login.microsoftonline.com/${WORKFORCE_TENANT}/v2.0`,
-  tenantId: WORKFORCE_TENANT,
-});
+
+type Tenant = "workforce" | "ciam";
+const ISSUERS: Record<Tenant, { issuer: string; tenantId: string }> = {
+  workforce: { issuer: workforceIssuer(WORKFORCE_TENANT), tenantId: WORKFORCE_TENANT },
+  ciam: { issuer: ciamIssuer(CIAM_TENANT), tenantId: CIAM_TENANT },
+};
 
 type AccountApi = "has-mcp-project" | "no-projects" | "down" | "garbled";
 let accountApi: AccountApi = "has-mcp-project";
+/** How ULS answers a key request that carries a project scope. */
+let scopedKeyAnswer: "key" | "invalid_scope" | "invalid_grant" = "key";
 let apiKeyScopes: (string | null)[] = [];
+let listProjectsCalls = 0;
+let accountTokenExchanges = 0;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -49,14 +60,18 @@ function accountApiAnswer(path: string): Response {
   if (accountApi === "down") return json({ code: "unavailable" }, 503);
   if (accountApi === "garbled") return new Response("<html>Bad gateway</html>", { status: 200 });
   if (path.endsWith("/ListProjects")) {
-    return json({ projects: accountApi === "no-projects" ? [] : [{ id: "project-1" }] });
+    listProjectsCalls++;
+    return json({ projects: accountApi === "no-projects" ? [] : [projectSummary("project-1")] });
   }
-  return json({
-    project: {
-      id: "project-1",
-      bundles: [{ id: "bundle-1", isActive: true, products: [{ info: { code: "MCPServer" } }] }],
-    },
-  });
+  return json({ project: { id: "project-1", bundles: [mcpBundle("bundle-1")] } });
+}
+
+function apiKeyAnswer(scope: string | null): Response {
+  apiKeyScopes.push(scope);
+  if (scope != null && scopedKeyAnswer !== "key") {
+    return json({ error: scopedKeyAnswer, error_description: "refused" }, 400);
+  }
+  return json({ access_token: "freemium-or-scoped-key" });
 }
 
 function stubUpstreams() {
@@ -67,9 +82,9 @@ function stubUpstreams() {
     if (url === ULS_TOKEN_ENDPOINT) {
       const params = new URLSearchParams(String(init?.body));
       if (params.get("requested_token_type")?.endsWith(":api_key")) {
-        apiKeyScopes.push(params.get("scope"));
-        return Promise.resolve(json({ access_token: "freemium-or-scoped-key" }));
+        return Promise.resolve(apiKeyAnswer(params.get("scope")));
       }
+      accountTokenExchanges++;
       return Promise.resolve(json({ access_token: "account-token" }));
     }
     if (url.startsWith(ACCOUNT_API)) return Promise.resolve(accountApiAnswer(url));
@@ -78,13 +93,18 @@ function stubUpstreams() {
   });
 }
 
-async function callToolAsWorkforceUser() {
-  await fetch(`http://localhost:${TEST_PORT}/${ENDPOINT_MCP}`, {
+/** A token for a user no earlier test has looked up, since the server caches each user's project. */
+function signUserToken(tenant: Tenant, objectId: string | undefined = randomUUID()) {
+  return signTestJwt(privateKey, { ...ISSUERS[tenant], objectId });
+}
+
+async function callTool(token: string): Promise<number> {
+  const response = await fetch(`http://localhost:${TEST_PORT}/${ENDPOINT_MCP}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json,text/event-stream",
-      Authorization: `Bearer ${WORKFORCE_TOKEN}`,
+      Authorization: `Bearer ${token}`,
       Connection: "close",
     },
     body: JSON.stringify({
@@ -93,14 +113,20 @@ async function callToolAsWorkforceUser() {
       method: "tools/call",
       params: { name: "tomtom-geocode", arguments: { query: "Amsterdam" } },
     }),
-  }).then((response) => response.text());
+  });
+  await response.text();
+  return response.status;
 }
 
-function lookupLine(spy: { mock: { calls: unknown[][] } }) {
-  return spy.mock.calls.find((call) => call[1] === "Workforce project lookup")?.[0];
+function logLine(spy: { mock: { calls: unknown[][] } }, message: string) {
+  return spy.mock.calls.find((call) => call[1] === message)?.[0];
 }
 
-describe("A workforce user's project lookup", () => {
+const lookupLine = (spy: { mock: { calls: unknown[][] } }) => logLine(spy, "MCP project lookup");
+
+const SCOPE = "urn:tomtom:my:params:project:project-1 urn:tomtom:my:params:product_bundle:bundle-1";
+
+describe("A signed-in user's project scope", () => {
   let server: HttpServerResult;
 
   beforeAll(async () => {
@@ -121,35 +147,91 @@ describe("A workforce user's project lookup", () => {
   });
 
   beforeEach(() => {
+    accountApi = "has-mcp-project";
+    scopedKeyAnswer = "key";
     apiKeyScopes = [];
+    listProjectsCalls = 0;
+    accountTokenExchanges = 0;
     vi.restoreAllMocks();
   });
 
-  it("scopes the key to the user's MCP project and records it", async () => {
-    accountApi = "has-mcp-project";
-    const info = vi.spyOn(logger, "info");
+  it.each<Tenant>(["workforce", "ciam"])(
+    "scopes a %s user's key to their MCP project and records it",
+    async (tenant) => {
+      const info = vi.spyOn(logger, "info");
 
-    await callToolAsWorkforceUser();
+      await callTool(await signUserToken(tenant));
 
-    expect(apiKeyScopes[0]).toContain("project:project-1");
-    expect(lookupLine(info)).toMatchObject({ project: "scoped", projectId: "project-1" });
+      expect(apiKeyScopes).toEqual([SCOPE]);
+      expect(lookupLine(info)).toMatchObject({ project: "scoped", projectId: "project-1" });
+    }
+  );
+
+  it("looks the project up once per user, not once per call", async () => {
+    const token = await signUserToken("ciam");
+
+    await callTool(token);
+    await callTool(token);
+
+    expect(apiKeyScopes).toEqual([SCOPE, SCOPE]);
+    expect(accountTokenExchanges).toBe(1);
+    expect(listProjectsCalls).toBe(1);
   });
 
   it("gives a user without an MCP project the freemium key and records why", async () => {
     accountApi = "no-projects";
     const info = vi.spyOn(logger, "info");
 
-    await callToolAsWorkforceUser();
+    await callTool(await signUserToken("workforce"));
 
     expect(apiKeyScopes).toEqual([null]);
     expect(lookupLine(info)).toMatchObject({ project: "none", reason: "no-projects" });
+  });
+
+  it("gives the freemium key without a lookup when the token names no user", async () => {
+    const info = vi.spyOn(logger, "info");
+
+    await callTool(await signTestJwt(privateKey, ISSUERS.ciam));
+
+    expect(apiKeyScopes).toEqual([null]);
+    expect(accountTokenExchanges).toBe(0);
+    expect(lookupLine(info)).toMatchObject({ project: "none", reason: "no-identity" });
+  });
+
+  it("falls back to the freemium key when ULS refuses the scope, and skips the scope for a while", async () => {
+    scopedKeyAnswer = "invalid_scope";
+    const info = vi.spyOn(logger, "info");
+    const warn = vi.spyOn(logger, "warn");
+    const token = await signUserToken("ciam");
+
+    expect(await callTool(token)).toBe(200);
+
+    expect(apiKeyScopes).toEqual([SCOPE, null]);
+    expect(
+      logLine(warn, "ULS refused the MCP project scope, falling back to the freemium key")
+    ).toEqual({ projectId: "project-1", bundleId: "bundle-1" });
+
+    info.mockClear();
+    await callTool(token);
+
+    expect(apiKeyScopes).toEqual([SCOPE, null, null]);
+    expect(listProjectsCalls).toBe(1);
+    expect(lookupLine(info)).toMatchObject({ project: "none", reason: "scope-refused" });
+  });
+
+  it("passes on any other refusal of the scoped key, without a freemium retry", async () => {
+    scopedKeyAnswer = "invalid_grant";
+
+    expect(await callTool(await signUserToken("ciam"))).toBe(403);
+
+    expect(apiKeyScopes).toEqual([SCOPE]);
   });
 
   it("gives the freemium key when the lookup failed, recording the upstream that failed", async () => {
     accountApi = "down";
     const warn = vi.spyOn(logger, "warn");
 
-    await callToolAsWorkforceUser();
+    await callTool(await signUserToken("workforce"));
 
     expect(apiKeyScopes).toEqual([null]);
     expect(lookupLine(warn)).toMatchObject({
@@ -165,7 +247,7 @@ describe("A workforce user's project lookup", () => {
     accountApi = "garbled";
     const warn = vi.spyOn(logger, "warn");
 
-    await callToolAsWorkforceUser();
+    await callTool(await signUserToken("workforce"));
 
     expect(apiKeyScopes).toEqual([null]);
     expect(lookupLine(warn)).toMatchObject({
