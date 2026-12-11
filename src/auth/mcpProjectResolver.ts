@@ -118,10 +118,6 @@ type Outcome<T> =
   | { ok: true; value: T }
   | { ok: false; indeterminate: boolean; error: ErrorWithData };
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 function upstreamRequestId(error: ConnectError | null): string | undefined {
   return error?.details?.find((detail) => detail.debug?.requestId != null)?.debug?.requestId;
 }
