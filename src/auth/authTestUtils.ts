@@ -57,7 +57,7 @@ export function mcpBundle(id: string, overrides: Record<string, unknown> = {}) {
 
 /** A project summary as project.v3 ListProjects returns it with with_permissions. */
 export function projectSummary(id: string, writable = true) {
-  return { id, permissions: { can_read: true, can_write: writable } };
+  return { id, permissions: { project_can_read: true, project_can_write: writable } };
 }
 
 export async function generateTestKeyPair() {

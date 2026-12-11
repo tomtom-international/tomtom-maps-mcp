@@ -65,8 +65,8 @@ type AccountTokenSource = () => Promise<string>;
 interface ProjectSummary {
   id: string;
   name?: string;
-  /** The caller's ReBAC relations to the project; the lookup reads only `can_write`. */
-  permissions?: { can_write?: boolean };
+  /** The caller's ReBAC relations to the project; the lookup reads only `project_can_write`. */
+  permissions?: { project_can_write?: boolean };
 }
 
 interface ProjectsPage {
@@ -185,7 +185,9 @@ export class McpProjectResolver {
 
       const projects = page.value.projects ?? [];
       // ULS refuses a key scoped to a project the user cannot write to, so only those are looked at.
-      const writable = projects.filter((summary) => summary.permissions?.can_write === true);
+      const writable = projects.filter(
+        (summary) => summary.permissions?.project_can_write === true
+      );
       projectCount += projects.length;
       writableCount += writable.length;
 
