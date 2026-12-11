@@ -107,7 +107,8 @@ export async function upstreamCall<T>(
         { cause: error }
       );
     }
-    const status = error instanceof SDKServiceError ? error.status : undefined;
+    const answered = error instanceof SDKServiceError ? error : undefined;
+    const status = answered?.status;
     const { kind, message } = KIND_BY_CODE[error.code];
     const failure = new kind(message, { code: error.code, status }, { cause: error, upstream });
     logger.error(
@@ -116,6 +117,8 @@ export async function upstreamCall<T>(
         errorKind: failure.name,
         code: error.code,
         status,
+        // The API's own code, such as InvalidReferer, which tells a 403's causes apart
+        ...(answered?.apiErrorCode && { apiErrorCode: answered.apiErrorCode }),
         elapsedMs: Math.round(performance.now() - started),
       },
       "Upstream call failed"

@@ -48,6 +48,7 @@ import { effectKnobCatalogue } from '@tomtom-org/maps-sdk-plugin-map-effects';
 
 setKnob(effects, effectKnobCatalogue, 'vignette.intensity', -0.4);                     // one knob: focus the centre
 setKnobs(effects, effectKnobCatalogue, { 'bloom.intensity': 0.5, 'bloom.threshold': 0.6 }); // several, one change, all or none
+setKnobs(effects, effectKnobCatalogue, look, { replace: true }); // a whole set, one change: the effects it leaves out turn off
 // Code: whole effects, the effects not named kept
 effects.updateConfig({ grade: { saturation: 0.4, brightness: 0.85 }, tint: { opacity: 0.15 } }); // mute under data
 
@@ -205,7 +206,7 @@ const canvas = await effects.capture({ pixelRatio: 3 }); // map + effects, re-re
 canvas.toBlob((blob) => upload(blob), 'image/png');
 ```
 
-Re-renders at the new ratio (never resamples), waits for `idle` (15 s at most), reads back, then sets the map back to the ratio it had; without `pixelRatio` it reads at the live ratio, first waiting for `idle` (the same 15 s at most) while tiles are still loading. Passes, layers and bloom scope included. MapLibre clamps to `maxCanvasSize` — measure `canvas.width / map.mapLibreMap.getCanvas().clientWidth` for the ratio you actually got. A capture asked for during another waits for it; a `pixelRatio` that isn't a positive number rejects with a `RangeError`.
+Re-renders at the new ratio (never resamples), waits for `idle` (15 s at most), reads back, then sets the map back to the ratio it had; without `pixelRatio` it reads at the live ratio, first waiting for `idle` (the same 15 s at most) while tiles are still loading. Passes, layers and bloom scope included. MapLibre clamps to `maxCanvasSize` — measure `canvas.width / map.mapLibreMap.getCanvas().clientWidth` for the ratio you actually got. A capture asked for during another waits for it; a `pixelRatio` that isn't a positive number rejects with a `RangeError`. It doesn't wait for the landmarks-3d plugin's landmark tiles: `await landmarks.whenLoaded()` first (`landmarks-3d.md` § Methods).
 
 ## Gotchas
 

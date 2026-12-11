@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The maps-sdk is 1.1.0, past its first stable release, 1.0.0. It was 1.0.0-rc.7.
+  - `PUBLIC_HEALTH_TECHNOLOGY_COMPANY`, `ALGERIAN_RESTAURANT` and `SURINAMESE_RESTAURANT` are POI categories, which `tomtom-poi-categories` returns and searches take.
+  - A `tomtom-discover-places` category naming `FLYING_CLUB`, `LOCALE`, `MEDICINAL_AND_RECREATIONAL_DISPENSARY`, `PAN` or `PEDESTRIAN_SUBWAY` is reported as unmatched. These codes found no places, as the POI category tree lacks them.
+
+### Fixed
+- In the map of places and routes, the place you click hides behind its popup after you switch the map between light and dark. Until now, once you had switched, its pin showed through.
+- In the `tomtom-data-viz` app, the number on a cluster of points is set in the map's own typeface. Until now the map asked for a font the style doesn't have and fell back to the browser's.
+
 ## [1.7.0] - 2026-12-02
 
 ### Added

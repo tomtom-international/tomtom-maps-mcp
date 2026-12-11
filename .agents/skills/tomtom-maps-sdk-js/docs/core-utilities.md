@@ -6,6 +6,7 @@
 import {
     bboxFromGeoJSON, bboxFromCoordsArray, bboxFromBBoxes, isBBoxWithArea, bboxCenter, polygonFromBBox,
     getPosition,
+    isInPOICategory,
     formatDistance, formatDuration,
     findBestWaypointInsertionIndex, findBestWaypointInsertionIndices,
     withInsertedWaypoint, withInsertedWaypoints,
@@ -121,6 +122,29 @@ getPosition(place, { useEntryPoint: 'main-when-available' });
 geocoding returns them untyped), otherwise the place's geometry.
 
 Returns `[longitude, latitude] | null`.
+
+---
+
+## POI categories
+
+### `isInPOICategory`
+
+`poi.categories` names the most specific code: a coffee shop found by `'CAFE_PUB'` reads `['COFFEE_SHOP']`, so
+`categories.includes('CAFE_PUB')` misses it. `isInPOICategory(poi, category)` is `true` when the POI is in `category`
+or one of its sub-categories. It's `false` for an `undefined` POI, so pass `place.properties.poi` as is. It's also
+`false` for a `category` that isn't a `POICategory`.
+
+```ts
+const places = await discoverPlaces({ geometries, filters: { poiCategories: ['PUBLIC_TRANSPORT_STOP', 'CAFE_PUB'] } });
+const stops = places.features.filter((place) => isInPOICategory(place.properties.poi, 'PUBLIC_TRANSPORT_STOP'));
+// BUS_STOP, STREETCAR_STOP, … and plain PUBLIC_TRANSPORT_STOP places
+
+isInPOICategory({ categories: ['COFFEE_SHOP'] }, 'CAFE_PUB');    // true
+isInPOICategory({ categories: ['CAFE_PUB'] }, 'COFFEE_SHOP');    // false: a parent isn't in its sub-category
+```
+
+One search by several parents, bucketed with this, replaces one search per category.
+See [Places utilities](https://docs.tomtom.com/maps-sdk-js/guides/core/utilities/places.md).
 
 ---
 

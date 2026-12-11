@@ -15,7 +15,7 @@ import { type BBox, bboxFromGeoJSON, type PolygonFeatures } from "@tomtom-org/ma
 import { GeometriesModule, PlacesModule, RoutingModule, TomTomMap } from "@tomtom-org/maps-sdk/map";
 import { trackAppData } from "../../shared/appData";
 import { createMapControls } from "../../shared/map-controls";
-import { closePoiPopup, setupPoiPopups } from "../../shared/poi-popup";
+import { closePoiPopup, POI_POPUP_PLACE_LAYERS, setupPoiPopups } from "../../shared/poi-popup";
 import { ensureTomTomConfigured } from "../../shared/sdk-config";
 import { extractWaypointPositionsFromRoutes } from "../../shared/sdk-parsers";
 import { hideMapUI, shouldShowUI, showErrorUI, showMapUI } from "../../shared/ui-visibility";
@@ -78,7 +78,10 @@ async function ensureModules(map: TomTomMap, { places, routes, boundary }: MapCo
     routingModule = await RoutingModule.create(map);
   }
   if (places.length && !placesModule) {
-    placesModule = await PlacesModule.create(map, { markerType: "pin" });
+    placesModule = await PlacesModule.create(map, {
+      markerType: "pin",
+      layers: POI_POPUP_PLACE_LAYERS,
+    });
     setupPoiPopups(map, placesModule);
   }
   if (boundary && !geometriesModule) {

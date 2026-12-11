@@ -30,7 +30,7 @@ placesModule.events.off('click');   // removes ALL click handlers of the module
 ```
 
 - `on` appends: several handlers for one type all fire. To replace, `off(type)` then `on`.
-- Lifecycle events (`config-change`, `shown-features`) share the same `on` / `off` (`module-events.md`).
+- Lifecycle events (`config-change`, `shown-features`, RoutingModule's `route-selection`) share the same `on` / `off` (`module-events.md`).
 
 ## Handler signature
 
@@ -267,4 +267,4 @@ For `hoverGracePeriodMS` (default 400; module `events` override wins) after the 
 - `'hover'` fires on entering each new feature, not once per enter/leave cycle. There is no leave event: see *Ending a hover* above.
 - `'long-hover'` never fires while the map moves; the first one after a move waits `longHoverDelayAfterMapMoveMS`.
 - Don't drag with raw `mapLibreMap.on('mousedown')` + `queryRenderedFeatures` + `dragPan.disable()`: `drag*` handlers do it, keep the SDK's hit priority, and drop the trailing `click`.
-- Module-wide `places.events` and `routing.events` type `feature` as `MapGeoJSONFeature`; use `places.events.places` / `routing.events.mainLines` for `Place` / `Route`. A `pin-clustered` cluster isn't a `Place`, so it reaches `places.events` only (`cluster: true`, `cluster_id`, `point_count`), never `places.events.places`.
+- Module-wide `places.events`, `routing.events` and `custom.events` type `feature` as `MapGeoJSONFeature`; use `places.events.places` / `routing.events.mainLines` / `custom.events.<source>` for `Place` / `Route` / that source's feature type. A `pin-clustered` cluster isn't a `Place`, so it reaches `places.events` only (`cluster: true`, `cluster_id`, `point_count`), never `places.events.places`.

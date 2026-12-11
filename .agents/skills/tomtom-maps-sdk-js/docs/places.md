@@ -131,7 +131,9 @@ const places = await discoverPlaces({
 await placesModule.show(places);
 ```
 
-`filters.poiCategories` accepts `POICategory` enum values (e.g. `'ITALIAN_RESTAURANT'`). Discover codes by keyword:
+`filters.poiCategories` accepts `POICategory` enum values (e.g. `'ITALIAN_RESTAURANT'`). Never pick a deprecated one
+(`FLYING_CLUB`, `LOCALE`, `MEDICINAL_AND_RECREATIONAL_DISPENSARY`, `PAN`, `PEDESTRIAN_SUBWAY`): the category tree lacks
+them, so a search filtered by one finds nothing. For the dispensary, use `CANNABIS_SHOP`. Discover codes by keyword:
 
 ```ts
 // Get codes matching a keyword — pass directly to search
@@ -149,6 +151,9 @@ and `'PRIMARY_SCHOOL'`. A place filed under the parent alone comes back only wit
 or when the list passes the 10 codes a search takes, search by the parent and keep the results whose
 `place.properties.poi?.categories` holds the parent code or one you want.
 
+To tell which of the parent codes you searched a result belongs to, use
+`isInPOICategory(place.properties.poi, 'CAFE_PUB')` (`core-utilities.md` § POI categories).
+
 Category words straight into the search — one call, any variant (`geoBias`, `geometries`, `route`):
 
 ```ts
@@ -164,6 +169,7 @@ const { poiCategories, unmatched } = await resolvePOICategories({ filters: ['caf
   beside `poiCategories` (a type error).
 - `resolvePOICategories` keeps each word's best three codes, merged round-robin and capped at the 10 a search takes,
   and returns the words nothing matched in `unmatched`. A code stays itself, and codes alone skip the catalog request and come back as given, never folded into a parent, with duplicates dropped.
+  A deprecated code lands in `unmatched`, so a `poiCategoryQuery` of deprecated codes alone rejects.
   For a picker listing every close match, use `getPOICategoryCodes` instead.
 - In a search, a word nothing matches is left out; when none matches, it rejects with `SDKError` and sends no search.
   Resolve first when the caller must hear about unmatched words, or catch and retry as `query`.
@@ -232,8 +238,26 @@ await placesModule.show(places);
 if (boundary.bbox) map.mapLibreMap.fitBounds(boundary.bbox);
 ```
 
-The SDK has no lookup for an area's administrative subdivisions, such as every district of a city. Which
-levels hold data varies by country.
+To list the areas of one geography type in a country or a bounding box, geocode an empty query with that filter:
+
+```ts
+const regions = await geocode({
+    query: '',
+    limit: 100, // the most one call returns; page on with nextCursor, up to 2,000 areas
+    filters: { countries: ['FR'], geographyTypes: ['CountrySubdivision'] }, // or geoBias: { boundingBox }
+});
+// geometryData takes up to 20 places per call: send them in batches
+const outlines = [];
+for (let i = 0; i < regions.features.length; i += 20) {
+    const batch = regions.features.slice(i, i + 20);
+    outlines.push(...(await geometryData({ geometries: batch, zoom: 8 })).features);
+}
+await geometriesModule.show({ type: 'FeatureCollection', features: outlines });
+```
+
+Those are the areas of the type in the country or the box, not the children of a named area. The SDK has no
+lookup for an area's administrative subdivisions, such as every district of a city. Which levels hold data
+varies by country.
 
 ---
 
@@ -246,7 +270,7 @@ const inCircle = await discoverPlaces({
     geometries: [{ type: 'Circle', coordinates: [4.9, 52.4], radius: 2000 }], // radius in meters
 });
 
-// Bounding box: a fuzzy search biased to it
+// Bounding box: a fuzzy search confined to it
 const inBox = await discoverPlaces({
     filters: { poiCategories: ['BUS_STOP'] },
     geoBias: { boundingBox: [4.72, 52.27, 5.07, 52.43] }, // [west, south, east, north]
@@ -506,7 +530,7 @@ viewportPlaces.remove('restaurants'); // update and remove both throw for an unk
 viewportPlaces.removeAll();
 ```
 
-- Searches on every `moveend`, biased to `map.getBBox()`, first page only; a newer move cancels the
+- Searches on every `moveend`, confined to `map.getBBox()`, first page only; a newer move cancels the
   search in flight. Modules stack in the order added, the first at the bottom.
 - Failures: `add` / `addPOICategories` / `update` reject with what failed. A refresh on move (and the clear of a
   removed module) has no caller, so it goes to `new ViewportPlaces(map, { onError })` (`ViewportPlacesConstructorOptions`,
@@ -1046,7 +1070,7 @@ if (results.properties) {
 
 - Pass `query` as plain text to `geocode`, `discoverPlaces`, `getSearchSuggestions`, along-route search and geometry search. The SDK encodes it. A value you already passed through `encodeURIComponent` is encoded again and can resolve to a different place (`Los Angeles` becomes a street in Gijón).
 - `boundingBox`: `[west, south, east, north]`
-- `place.properties.poi?.categories` — `POICategory[]` (standardized enum, e.g. `'ITALIAN_RESTAURANT'`)
+- `place.properties.poi?.categories` — `POICategory[]` (standardized enum, e.g. `'ITALIAN_RESTAURANT'`), the most specific code only: match a parent with `isInPOICategory`
 - `place.properties.poi?.localizedCategories` — `string[]` (human-readable, e.g. `'restaurant'`), in English whatever the request `language`. For names in that language, look each of `poi.categories` up by `code` in `getPOICategories({ language })`, keeping the English name where that returns an identifier such as `GeneralHospitalAndPolyclinic`
 - An `extraFeatureProps` entry is a JSON value or a `(place) => jsonValue` callback, read in `layers`
   expressions via `['get', 'propName']`. To have these,

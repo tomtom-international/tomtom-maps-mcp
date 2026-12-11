@@ -9,14 +9,15 @@ import { bboxFromGeoJSON } from '@tomtom-org/maps-sdk/core';
 
 ---
 
-## Two event types
+## Event types
 
 | Event | Fires when | Available on |
 |-------|-----------|-------------|
 | `config-change` | Any config mutation (see triggers below) | Every module, `TerrainModule` and `StylingFoundationsModule` included |
 | `shown-features` | After any of a module's `show*()` calls drew its data | PlacesModule, RoutingModule, GeometriesModule, ReachableRangesModule, CustomGeoJSONModule, TrafficIncidentDetailsModule, TrafficAreaAnalyticsModule |
+| `route-selection` | After a `selectRoute()` that changed the selected route, from any caller | RoutingModule |
 
-Both live on `module.events`, beside the user events (`user-events.md`), never on a named scope: `routing.events.tunnels.on('click', …)` works, `routing.events.tunnels.on('config-change', …)` does not.
+All live on `module.events`, beside the user events (`user-events.md`), never on a named scope: `routing.events.tunnels.on('click', …)` works, `routing.events.tunnels.on('config-change', …)` does not.
 
 ---
 
@@ -89,6 +90,24 @@ geometries.events.on('shown-features', (features) => {
 
 - Fires once the data is on the map, before the `show()` promise resolves — `module.getShown()` already returns it.
 - `TrafficFlowModule`, `TrafficIncidentsModule`, `TerrainModule`, `BaseMapModule`, `POIsModule`, `StylingFoundationsModule` have no `show()`: neither `events.on('shown-features', …)` nor `events.off('shown-features')` compiles on them.
+
+---
+
+## `route-selection`
+
+`selectRoute` changes the selected route for every caller (a click handler, your code, the agent toolkit's `updateDatasetDisplay({ selectedIndex })`); to follow it, listen to `route-selection`, not to your own calls:
+
+```ts
+const unsub = routing.events.on('route-selection', ({ routeIndex, route }) => {
+    routeList.markSelected(routeIndex); // position among the shown routes, what selectRoute took
+    // route: the selected Route<DisplayRouteProps>, as getShown().mainLines holds it (routeState 'selected')
+});
+```
+
+- Fires once the routes are redrawn, before the `selectRoute()` promise resolves; once per call that changes the selection.
+- Fires nothing for a `selectRoute` to the route already selected, or to an index no shown route has.
+- `showRoutes()` (and its `selectedIndex`) never fires it: that's `shown-features`, whose `{ routes }` are the ones you passed, with no `routeState`; read the selection from `getShown().mainLines`. `selectRoute` fires no `shown-features`.
+- `RoutingModule` only; `events.off('route-selection')` clears every handler, plugins' included.
 
 ---
 

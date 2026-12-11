@@ -13,62 +13,38 @@
  */
 
 import { App } from "@modelcontextprotocol/ext-apps";
-import type { BBox } from "@tomtom-org/maps-sdk/core";
-import { TomTomMap } from "@tomtom-org/maps-sdk/map";
+import { CustomGeoJSONModule, TomTomMap } from "@tomtom-org/maps-sdk/map";
 import { reverseGeocode } from "@tomtom-org/maps-sdk/services";
-import type { FeatureCollection } from "geojson";
-import type {
-  FilterSpecification,
-  GeoJSONSource,
-  LayerSpecification,
-  Map as MapLibreMap,
-} from "maplibre-gl";
+import type { Feature } from "geojson";
+import type { GeoJSONSource } from "maplibre-gl";
 import { Popup } from "maplibre-gl";
 import { trackAppData } from "../../shared/appData";
 import { createMapControls } from "../../shared/map-controls";
 import { escapeHtml, injectPoiPopupStyles } from "../../shared/poi-popup";
 import { ensureTomTomConfigured } from "../../shared/sdk-config";
 import { hideMapUI, shouldShowUI, showErrorUI, showMapUI } from "../../shared/ui-visibility";
+import {
+  computePropertyRange,
+  DEFAULT_COLOR_SCALE,
+  givenProperties,
+  type LayerConfig,
+  type VizData,
+  type VizSource,
+  vizSources,
+} from "./vizSources";
 import "./styles.css";
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-interface LayerConfig {
-  type: "markers" | "heatmap" | "clusters" | "line" | "fill" | "choropleth";
-  color_property?: string;
-  color_scale?: [string, string];
-  size_property?: string;
-  label_property?: string;
-  popup_fields?: string[];
-  cluster_radius?: number;
-  heatmap_weight?: string;
-  heatmap_intensity?: number;
-  line_width?: number;
-  fill_opacity?: number;
-  filter_property?: string;
-  filter_values?: (string | number)[];
-}
-
-interface VizData {
-  geojson: FeatureCollection;
-  layers: LayerConfig[];
-  title?: string;
-  bbox?: BBox | null;
-}
 
 // ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
 
 let map: TomTomMap | null = null;
-let mapReady = false;
 let mapInitPromise: Promise<void> | null = null;
 let activePopup: Popup | null = null;
-let currentVizData: VizData | null = null;
-const addedSources: string[] = [];
-const addedLayers: string[] = [];
+// The module of the visualization shown, removed when the next one is drawn
+let shownModule: CustomGeoJSONModule | null = null;
+// Each render waits for the one before, so it removes that one's module rather than none
+let rendering: Promise<void> = Promise.resolve();
 
 const app = new App({ name: "TomTom Data Viz", version: "1.0.0" });
 const appData = trackAppData(app, { refetch: true, tool: "tomtom-data-viz" });
@@ -134,45 +110,10 @@ async function doInitializeMap(): Promise<void> {
     position: "top-right",
     showTrafficToggle: true,
     showThemeToggle: true,
-    onThemeChange: () => {
-      if (currentVizData && map && mapReady) {
-        renderVisualization(currentVizData);
-      }
-    },
-  });
-
-  await new Promise<void>((resolve) => {
-    if (map!.mapLibreMap.loaded()) {
-      mapReady = true;
-      resolve();
-    } else {
-      map!.mapLibreMap.on("load", () => {
-        mapReady = true;
-        resolve();
-      });
-    }
   });
 }
 
 function clearLayers(): void {
-  if (!map) return;
-  const ml = map.mapLibreMap;
-
-  // Remove layers first (reverse order)
-  for (let i = addedLayers.length - 1; i >= 0; i--) {
-    if (ml.getLayer(addedLayers[i])) {
-      ml.removeLayer(addedLayers[i]);
-    }
-  }
-  addedLayers.length = 0;
-
-  for (const src of addedSources) {
-    if (ml.getSource(src)) {
-      ml.removeSource(src);
-    }
-  }
-  addedSources.length = 0;
-
   document.getElementById("viz-title-overlay")?.remove();
   document.getElementById("viz-legend")?.remove();
 
@@ -180,41 +121,10 @@ function clearLayers(): void {
     activePopup.remove();
     activePopup = null;
   }
-}
 
-function filterFeatures(fc: FeatureCollection, config: LayerConfig): FeatureCollection {
-  if (!config.filter_property || !config.filter_values?.length) return fc;
-
-  const prop = config.filter_property;
-  const values = new Set(config.filter_values.map(String));
-
-  return {
-    type: "FeatureCollection",
-    features: fc.features.filter((f) => {
-      const val = f.properties?.[prop];
-      return val !== undefined && values.has(String(val));
-    }),
-  };
-}
-
-function computePropertyRange(
-  fc: FeatureCollection,
-  prop: string
-): { min: number; max: number } | null {
-  let min = Infinity;
-  let max = -Infinity;
-  let found = false;
-
-  for (const f of fc.features) {
-    const val = f.properties?.[prop];
-    if (typeof val === "number" && Number.isFinite(val)) {
-      found = true;
-      if (val < min) min = val;
-      if (val > max) max = val;
-    }
-  }
-
-  return found ? { min, max } : null;
+  const module = shownModule;
+  shownModule = null;
+  module?.remove();
 }
 
 function buildPopupHtml(
@@ -249,12 +159,13 @@ function buildPopupHtml(
 }
 
 function showPopup(
-  ml: MapLibreMap,
   lngLat: [number, number],
   props: Record<string, unknown>,
   config: LayerConfig,
   geometryType?: string
 ): void {
+  if (!map) return;
+
   if (activePopup) {
     activePopup.remove();
     activePopup = null;
@@ -305,7 +216,7 @@ function showPopup(
   })
     .setLngLat(lngLat)
     .setHTML(html)
-    .addTo(ml);
+    .addTo(map.mapLibreMap);
 
   activePopup.on("close", () => {
     activePopup = null;
@@ -316,454 +227,32 @@ function showPopup(
   }
 }
 
-function setupClickHandler(ml: MapLibreMap, layerId: string, config: LayerConfig): void {
-  ml.on("click", layerId, (e) => {
-    if (!e.features?.length) return;
-    const feature = e.features[0];
-    const props = feature.properties || {};
-    const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
-    const geomType = feature.geometry?.type;
-    showPopup(ml, lngLat, props, config, geomType);
-  });
-
-  ml.on("mouseenter", layerId, () => {
-    ml.getCanvas().style.cursor = "pointer";
-  });
-
-  ml.on("mouseleave", layerId, () => {
-    ml.getCanvas().style.cursor = "";
-  });
+/** Zooms in on a cluster far enough to break it apart. */
+function expandCluster(sourceID: string, cluster: Feature): void {
+  if (!map || cluster.geometry.type !== "Point") return;
+  const { mapLibreMap } = map;
+  const [lng, lat] = cluster.geometry.coordinates;
+  mapLibreMap
+    .getSource<GeoJSONSource>(sourceID)
+    ?.getClusterExpansionZoom(cluster.properties?.cluster_id)
+    .then((zoom) => mapLibreMap.easeTo({ center: [lng, lat], zoom }))
+    .catch(() => {
+      /* ignore */
+    });
 }
 
-// ---------------------------------------------------------------------------
-// Layer renderers
-// ---------------------------------------------------------------------------
-
-let layerCounter = 0;
-
-function nextId(prefix: string): string {
-  return `${prefix}-${layerCounter++}`;
-}
-
-/**
- * Markers — circle layer with optional data-driven color and size
- */
-function addMarkersLayer(ml: MapLibreMap, data: FeatureCollection, config: LayerConfig): void {
-  const sourceId = nextId("viz-markers-src");
-  const layerId = nextId("viz-markers");
-
-  ml.addSource(sourceId, { type: "geojson", data });
-  addedSources.push(sourceId);
-
-  const paint: NonNullable<Extract<LayerSpecification, { type: "circle" }>["paint"]> = {
-    "circle-radius": 6,
-    "circle-color": "#3b82f6",
-    "circle-stroke-width": 1,
-    "circle-stroke-color": "#ffffff",
-    "circle-opacity": 0.85,
-  };
-
-  if (config.color_property) {
-    const range = computePropertyRange(data, config.color_property);
-    const [minColor, maxColor] = config.color_scale || ["#2196F3", "#F44336"];
-    if (range && range.min !== range.max) {
-      paint["circle-color"] = [
-        "interpolate",
-        ["linear"],
-        ["get", config.color_property],
-        range.min,
-        minColor,
-        range.max,
-        maxColor,
-      ];
+/** A click on a layer's feature opens its popup; on a cluster, zooms in. A heatmap takes none. */
+function handleClicks(module: CustomGeoJSONModule, { name, config, data }: VizSource): void {
+  if (config.type === "heatmap") return;
+  const { sourceID } = module.sourceAndLayerIDs[name];
+  module.events[name].on("click", (feature, lngLat) => {
+    if (feature.properties?.cluster) {
+      expandCluster(sourceID, feature);
+      return;
     }
-  }
-
-  if (config.size_property) {
-    const range = computePropertyRange(data, config.size_property);
-    if (range && range.min !== range.max) {
-      paint["circle-radius"] = [
-        "interpolate",
-        ["linear"],
-        ["get", config.size_property],
-        range.min,
-        4,
-        range.max,
-        20,
-      ];
-    }
-  }
-
-  ml.addLayer({
-    id: layerId,
-    type: "circle",
-    source: sourceId,
-    filter: ["any", ["==", ["geometry-type"], "Point"], ["==", ["geometry-type"], "MultiPoint"]],
-    paint,
+    const properties = givenProperties(data, feature) ?? {};
+    showPopup([lngLat.lng, lngLat.lat], properties, config, feature.geometry.type);
   });
-  addedLayers.push(layerId);
-
-  setupClickHandler(ml, layerId, config);
-}
-
-/**
- * Heatmap — density visualization for point data
- */
-function addHeatmapLayer(ml: MapLibreMap, data: FeatureCollection, config: LayerConfig): void {
-  const sourceId = nextId("viz-heat-src");
-  const layerId = nextId("viz-heat");
-
-  ml.addSource(sourceId, { type: "geojson", data });
-  addedSources.push(sourceId);
-
-  const intensity = config.heatmap_intensity ?? 1;
-
-  const paint: NonNullable<Extract<LayerSpecification, { type: "heatmap" }>["paint"]> = {
-    "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, intensity, 9, intensity * 3],
-    "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 15, 5, 20, 15, 30],
-    "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 0, 0.8, 9, 0.6, 15, 0.3],
-  };
-  paint["heatmap-color"] = [
-    "interpolate",
-    ["linear"],
-    ["heatmap-density"],
-    0,
-    "rgba(0,0,255,0)",
-    0.1,
-    "royalblue",
-    0.3,
-    "cyan",
-    0.5,
-    "lime",
-    0.7,
-    "yellow",
-    1,
-    "red",
-  ];
-
-  if (config.heatmap_weight) {
-    const range = computePropertyRange(data, config.heatmap_weight);
-    if (range && range.min !== range.max) {
-      paint["heatmap-weight"] = [
-        "interpolate",
-        ["linear"],
-        ["get", config.heatmap_weight],
-        range.min,
-        0,
-        range.max,
-        1,
-      ];
-    }
-  }
-
-  ml.addLayer({
-    id: layerId,
-    type: "heatmap",
-    source: sourceId,
-    paint,
-  });
-  addedLayers.push(layerId);
-}
-
-/**
- * Clusters — aggregated point markers with click-to-zoom
- */
-function addClustersLayer(ml: MapLibreMap, data: FeatureCollection, config: LayerConfig): void {
-  const sourceId = nextId("viz-cluster-src");
-  const clusterId = nextId("viz-cluster-circles");
-  const countId = nextId("viz-cluster-count");
-  const unclusteredId = nextId("viz-cluster-unclustered");
-
-  ml.addSource(sourceId, {
-    type: "geojson",
-    data,
-    cluster: true,
-    clusterMaxZoom: 14,
-    clusterRadius: config.cluster_radius ?? 50,
-  });
-  addedSources.push(sourceId);
-
-  // Cluster circles
-  ml.addLayer({
-    id: clusterId,
-    type: "circle",
-    source: sourceId,
-    filter: ["has", "point_count"],
-    paint: {
-      "circle-color": [
-        "step",
-        ["get", "point_count"],
-        "#51bbd6",
-        10,
-        "#f1f075",
-        50,
-        "#f28cb1",
-        100,
-        "#e55e5e",
-      ],
-      "circle-radius": ["step", ["get", "point_count"], 15, 10, 20, 50, 25, 100, 30],
-      "circle-stroke-width": 2,
-      "circle-stroke-color": "#ffffff",
-    },
-  });
-  addedLayers.push(clusterId);
-
-  // Cluster count labels
-  ml.addLayer({
-    id: countId,
-    type: "symbol",
-    source: sourceId,
-    filter: ["has", "point_count"],
-    layout: {
-      "text-field": ["get", "point_count_abbreviated"],
-      "text-size": 12,
-    },
-    paint: {
-      "text-color": "#333333",
-    },
-  });
-  addedLayers.push(countId);
-
-  // Unclustered individual points
-  ml.addLayer({
-    id: unclusteredId,
-    type: "circle",
-    source: sourceId,
-    filter: ["!", ["has", "point_count"]],
-    paint: {
-      "circle-color": "#3b82f6",
-      "circle-radius": 6,
-      "circle-stroke-width": 1,
-      "circle-stroke-color": "#ffffff",
-    },
-  });
-  addedLayers.push(unclusteredId);
-
-  // Click on cluster → zoom in
-  ml.on("click", clusterId, (e) => {
-    const features = ml.queryRenderedFeatures(e.point, { layers: [clusterId] });
-    if (!features.length) return;
-    const clusteredId = features[0].properties?.cluster_id;
-    const source = ml.getSource(sourceId) as GeoJSONSource;
-    source
-      .getClusterExpansionZoom(clusteredId)
-      .then((zoom: number) => {
-        const geom = features[0].geometry as { type: "Point"; coordinates: [number, number] };
-        ml.easeTo({ center: geom.coordinates, zoom });
-      })
-      .catch(() => {
-        /* ignore */
-      });
-  });
-
-  // Click on unclustered point → popup
-  setupClickHandler(ml, unclusteredId, config);
-
-  // Cursors
-  ml.on("mouseenter", clusterId, () => {
-    ml.getCanvas().style.cursor = "pointer";
-  });
-  ml.on("mouseleave", clusterId, () => {
-    ml.getCanvas().style.cursor = "";
-  });
-}
-
-/**
- * Line — for LineString/MultiLineString geometries
- */
-function addLineLayer(ml: MapLibreMap, data: FeatureCollection, config: LayerConfig): void {
-  const sourceId = nextId("viz-line-src");
-  const layerId = nextId("viz-line");
-
-  ml.addSource(sourceId, { type: "geojson", data });
-  addedSources.push(sourceId);
-
-  const paint: NonNullable<Extract<LayerSpecification, { type: "line" }>["paint"]> = {
-    "line-color": "#3b82f6",
-    "line-width": config.line_width ?? 2,
-    "line-opacity": 0.85,
-  };
-
-  if (config.color_property) {
-    const range = computePropertyRange(data, config.color_property);
-    const [minColor, maxColor] = config.color_scale || ["#2196F3", "#F44336"];
-    if (range && range.min !== range.max) {
-      paint["line-color"] = [
-        "interpolate",
-        ["linear"],
-        ["get", config.color_property],
-        range.min,
-        minColor,
-        range.max,
-        maxColor,
-      ];
-    }
-  }
-
-  if (config.size_property) {
-    const range = computePropertyRange(data, config.size_property);
-    if (range && range.min !== range.max) {
-      paint["line-width"] = [
-        "interpolate",
-        ["linear"],
-        ["get", config.size_property],
-        range.min,
-        1,
-        range.max,
-        8,
-      ];
-    }
-  }
-
-  ml.addLayer({
-    id: layerId,
-    type: "line",
-    source: sourceId,
-    filter: [
-      "any",
-      ["==", ["geometry-type"], "LineString"],
-      ["==", ["geometry-type"], "MultiLineString"],
-    ],
-    layout: { "line-cap": "round", "line-join": "round" },
-    paint,
-  });
-  addedLayers.push(layerId);
-
-  setupClickHandler(ml, layerId, config);
-}
-
-/**
- * Fill — solid polygon fills
- */
-function addFillLayer(ml: MapLibreMap, data: FeatureCollection, config: LayerConfig): void {
-  const sourceId = nextId("viz-fill-src");
-  const fillId = nextId("viz-fill");
-  const outlineId = nextId("viz-fill-outline");
-
-  ml.addSource(sourceId, { type: "geojson", data });
-  addedSources.push(sourceId);
-
-  const opacity = config.fill_opacity ?? 0.7;
-
-  const paint: NonNullable<Extract<LayerSpecification, { type: "fill" }>["paint"]> = {
-    "fill-color": "#3b82f6",
-    "fill-opacity": opacity,
-  };
-
-  if (config.color_property) {
-    const range = computePropertyRange(data, config.color_property);
-    const [minColor, maxColor] = config.color_scale || ["#2196F3", "#F44336"];
-    if (range && range.min !== range.max) {
-      paint["fill-color"] = [
-        "interpolate",
-        ["linear"],
-        ["get", config.color_property],
-        range.min,
-        minColor,
-        range.max,
-        maxColor,
-      ];
-    }
-  }
-
-  const polygonFilter: FilterSpecification = [
-    "any",
-    ["==", ["geometry-type"], "Polygon"],
-    ["==", ["geometry-type"], "MultiPolygon"],
-  ];
-
-  ml.addLayer({
-    id: fillId,
-    type: "fill",
-    source: sourceId,
-    filter: polygonFilter,
-    paint,
-  });
-  addedLayers.push(fillId);
-
-  ml.addLayer({
-    id: outlineId,
-    type: "line",
-    source: sourceId,
-    filter: polygonFilter,
-    paint: {
-      "line-color": "#374151",
-      "line-width": 1,
-      "line-opacity": 0.6,
-    },
-  });
-  addedLayers.push(outlineId);
-
-  setupClickHandler(ml, fillId, config);
-}
-
-/**
- * Choropleth — data-driven polygon coloring with legend
- */
-function addChoroplethLayer(ml: MapLibreMap, data: FeatureCollection, config: LayerConfig): void {
-  const sourceId = nextId("viz-choro-src");
-  const fillId = nextId("viz-choro-fill");
-  const outlineId = nextId("viz-choro-outline");
-
-  ml.addSource(sourceId, { type: "geojson", data });
-  addedSources.push(sourceId);
-
-  const colorProp = config.color_property!;
-  const [minColor, maxColor] = config.color_scale || ["#2196F3", "#F44336"];
-  const opacity = config.fill_opacity ?? 0.7;
-  const range = computePropertyRange(data, colorProp);
-
-  const paint: NonNullable<Extract<LayerSpecification, { type: "fill" }>["paint"]> = {
-    "fill-opacity": opacity,
-  };
-
-  if (range && range.min !== range.max) {
-    paint["fill-color"] = [
-      "interpolate",
-      ["linear"],
-      ["get", colorProp],
-      range.min,
-      minColor,
-      range.max,
-      maxColor,
-    ];
-  } else {
-    paint["fill-color"] = minColor;
-  }
-
-  const polygonFilter: FilterSpecification = [
-    "any",
-    ["==", ["geometry-type"], "Polygon"],
-    ["==", ["geometry-type"], "MultiPolygon"],
-  ];
-
-  ml.addLayer({
-    id: fillId,
-    type: "fill",
-    source: sourceId,
-    filter: polygonFilter,
-    paint,
-  });
-  addedLayers.push(fillId);
-
-  ml.addLayer({
-    id: outlineId,
-    type: "line",
-    source: sourceId,
-    filter: polygonFilter,
-    paint: {
-      "line-color": "#374151",
-      "line-width": 1.5,
-      "line-opacity": 0.7,
-    },
-  });
-  addedLayers.push(outlineId);
-
-  setupClickHandler(ml, fillId, config);
-
-  if (range) {
-    addChoroplethLegend(colorProp, range.min, range.max, minColor, maxColor);
-  }
 }
 
 function addChoroplethLegend(
@@ -811,49 +300,42 @@ function addTitleOverlay(title: string): void {
   if (mapContainer) mapContainer.appendChild(el);
 }
 
-function renderVisualization(vizData: VizData): void {
-  if (!map || !mapReady) return;
+/** Replaces the visualization shown, once the render before has finished. */
+function renderVisualization(vizData: VizData): Promise<void> {
+  rendering = rendering.catch(() => undefined).then(() => drawVisualization(vizData));
+  return rendering;
+}
 
-  const ml = map.mapLibreMap;
-
-  // Store for restore after theme change
-  currentVizData = vizData;
+/** Draws a visualization through its own module, which keeps its layers across theme switches. */
+async function drawVisualization(vizData: VizData): Promise<void> {
+  if (!map) return;
 
   clearLayers();
-  layerCounter = 0;
 
-  const { geojson, layers, title, bbox } = vizData;
+  const { title, bbox } = vizData;
 
   if (title) addTitleOverlay(title);
 
-  for (const layerConfig of layers) {
-    const data = filterFeatures(geojson, layerConfig);
-    if (data.features.length === 0) continue;
+  const sources = vizSources(vizData);
+  if (sources.length > 0) {
+    const module = await CustomGeoJSONModule.create(map, {
+      sources: Object.fromEntries(sources.map(({ name, spec }) => [name, spec])),
+    });
+    shownModule = module;
+    await Promise.all(sources.map(({ name, shown }) => module.show(shown, name)));
+    for (const source of sources) handleClicks(module, source);
+  }
 
-    switch (layerConfig.type) {
-      case "markers":
-        addMarkersLayer(ml, data, layerConfig);
-        break;
-      case "heatmap":
-        addHeatmapLayer(ml, data, layerConfig);
-        break;
-      case "clusters":
-        addClustersLayer(ml, data, layerConfig);
-        break;
-      case "line":
-        addLineLayer(ml, data, layerConfig);
-        break;
-      case "fill":
-        addFillLayer(ml, data, layerConfig);
-        break;
-      case "choropleth":
-        addChoroplethLayer(ml, data, layerConfig);
-        break;
-    }
+  for (const { config, data } of sources) {
+    if (config.type !== "choropleth" || !config.color_property) continue;
+    const range = computePropertyRange(data, config.color_property);
+    if (!range) continue;
+    const [minColor, maxColor] = config.color_scale ?? DEFAULT_COLOR_SCALE;
+    addChoroplethLegend(config.color_property, range.min, range.max, minColor, maxColor);
   }
 
   if (bbox) {
-    ml.fitBounds(
+    map.mapLibreMap.fitBounds(
       [
         [bbox[0], bbox[1]],
         [bbox[2], bbox[3]],
@@ -900,7 +382,7 @@ app.ontoolresult = async (r) => {
       throw new Error("The data-viz data has no geojson or no layers");
     }
 
-    renderVisualization(vizData);
+    await renderVisualization(vizData);
     appData.drawn();
   } catch (error) {
     console.error("Error rendering data visualization:", error);
@@ -910,6 +392,7 @@ app.ontoolresult = async (r) => {
 };
 
 app.onteardown = async () => {
+  await rendering.catch(() => undefined);
   clearLayers();
   return {};
 };
