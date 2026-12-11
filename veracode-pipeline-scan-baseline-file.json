@@ -755,6 +755,47 @@
         ]
       },
       "flaw_details_link": "https://downloads.veracode.com/securityscan/cwe/v4/java/201.html"
+    },
+    {
+      "title": "console.log",
+      "issue_id": 1000,
+      "image_path": "evals/review/rejudge.ts",
+      "gob": "B",
+      "severity": 3,
+      "issue_type_id": "taint",
+      "issue_type": "Cleartext Storage of Sensitive Information",
+      "cwe_id": "312",
+      "exploit_level": "0",
+      "display_text": "\u003cspan\u003eThe console.log() method stores sensitive information in unencrypted form, making the data more susceptible to compromise. Generally an attacker needs local access to the system in order to exploit this type of flaw, but with mobile devices, files and other resources are often synchronized off the device to locations where they may be compromised through other means.\u003c/span\u003e \u003cspan\u003eStore all sensitive information in encrypted form.\u003c/span\u003e \u003cspan\u003eReferences: \u003ca href\u003d\"https://cwe.mitre.org/data/definitions/312.html\"\u003eCWE-312\u003c/a\u003e\u003c/span\u003e",
+      "files": {
+        "source_file": {
+          "file": "evals/review/rejudge.ts",
+          "upload_file": "evals/review/rejudge.ts",
+          "line": 328,
+          "function_name": "!main",
+          "qualified_function_name": "!main",
+          "function_prototype": "!main() : void",
+          "scope": "UNKNOWN"
+        }
+      },
+      "flaw_match": {
+        "procedure_hash": "2806603200",
+        "prototype_hash": "211846691",
+        "flaw_hash": "2729265848",
+        "flaw_hash_count": 1,
+        "flaw_hash_ordinal": 1,
+        "cause_hash": "3558046379",
+        "cause_hash_count": 1,
+        "cause_hash_ordinal": 1,
+        "cause_hash2": "3317288800",
+        "cause_hash2_ordinal": "1"
+      },
+      "stack_dumps": {
+        "stack_dump": [
+          {}
+        ]
+      },
+      "flaw_details_link": "https://downloads.veracode.com/securityscan/cwe/v4/java/312.html"
     }
   ],
   "selected_modules": [],

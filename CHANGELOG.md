@@ -7,18 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The maps-sdk is 1.0.0, its first stable release. It was 1.0.0-rc.7.
+  - `PUBLIC_HEALTH_TECHNOLOGY_COMPANY` is a POI category, which `tomtom-poi-categories` returns and searches take.
+
+### Fixed
+- In the map of places and routes, the place you click hides behind its popup after you switch the map between light and dark. Until now, once you had switched, its pin showed through.
+- In the `tomtom-data-viz` app, the number on a cluster of points is set in the map's own typeface. Until now the map asked for a font the style doesn't have and fell back to the browser's.
+
+## [1.7.0] - 2026-12-02
+
 ### Added
-- Every response to the MCP endpoint carries a `Tracking-Id`, the id the server's log lines for that request carry. Quote it when reporting a problem. A request that arrives with a UUID `Tracking-Id`, as every request through TomTom's API gateway does, keeps it, and sends it on the TomTom API calls it makes for that request, so the gateway's records of both and the server's logs share one id.
-- Every request to the MCP endpoint or the OAuth metadata logs one `Request completed` line once it is answered: its status, how long it took, the JSON-RPC method, the client and whether it signed in with an API key or OAuth. Health checks are not logged.
-- Every tool call logs one `Tool called` line: the tool, its `outcome` (`ok`, `tool_error`, `upstream_error`, `retired` or `previous_contract`), how long it took and the size in bytes of what the model and the app received. It names the optional inputs the call sent and the option it chose for an input with a fixed list, never the values the caller typed. A `tomtom-dynamic-map` call that drew its map with routes missing is marked `degraded`.
-- Every log line of a request carries its `trackingId`, client and `User-Agent`. Set `SESSION_HASH_SECRET` and it also carries `session`, which groups the lines of one conversation: a keyed hash of the client's `Mcp-Session-Id`, or of ChatGPT's `x-openai-session`, never the id itself. Without the secret, lines carry no session.
-- For a workforce user, the logs say whether their API key was scoped to their MCP project, or why it was not: they have no MCP project, or the project lookup failed. In both cases they keep the freemium key.
-- The logs say which upstream a failure came from. A failed TomTom API call logs one line with the `upstream` (for example `tomtom-routing`), the kind of error, its status and how long the call took, without the API's own error text. A failed ULS, Account API or `data_url` call names its `upstream` too, for example `uls-api-key` or `data-url`. Every such line reads `Upstream call failed`, whichever upstream it was.
-- In HTTP mode, the server serves Prometheus metrics at `/metrics` on port 9090 (`METRICS_PORT`), a port of its own, so they never reach the public one. They count and time requests by JSON-RPC method, status and sign-in method; tool calls by tool, outcome and client family (`claude`, `openai`, `vscode`, `canary`, `other` or `unknown`), with the size of their results and the optional inputs they sent; and calls to each upstream with their failures by kind. Rejected bearer tokens are counted by reason: `missing`, `untrusted_issuer`, `expired` or `invalid`. `mcp_build_info` carries the running version. Every label takes a value from a fixed list, never a raw client name or input value.
-- A tool canary checks the TomTom APIs behind a running server: `CANARY_MCP_URL=<server>/mcp TOMTOM_API_KEY=<key> node dist/canary.esm.js` geocodes, reverse geocodes, searches, looks up POI categories, plans a route and reads traffic, and checks each answer, a geocode within 1 km and a route of 30 to 60 km for example. It logs one `Canary result` line per check and exits with `1` when any fails.
-- `tomtom-dynamic-map` says when a route it was asked for could not be calculated: its summary carries `routesNote`, e.g. "1 of 3 routes could not be calculated: retry for the missing ones.", next to the routes it did draw. When retrying will not help, as with an API key that may not plan routes, the note says why instead. When no route could be calculated, the call fails instead of returning a map without routes.
-- Calling a removed tool by name returns an error naming the tool to use instead, or why none does, rather than `Tool not found`. The error's `details` carry the tool, the last release that listed it and the replacements the client is offered. This covers `tomtom-static-map`, `tomtom-waypoint-routing`, `tomtom-ev-routing`, `tomtom-reachable-range` and `tomtom-get-viz-data`. Removed tools stay out of the tool list, so they cost the model nothing.
-- Every call to the TomTom APIs names the AI client in its `TomTom-User-Agent`, after the server's own name and version, e.g. `TomTomMCPSDKHttp/<version> openai-mcp%20(Codex)`. This covers the server's calls and the MCP apps' calls, over HTTP and stdio, so local installs now send the client's name too. The name is the client's `clientInfo.name`, percent-encoded so it stays one token. Over HTTP, a request without an `Mcp-Session-Id`, as ChatGPT sends its tool calls, is named by its raw `User-Agent` instead, e.g. `openai-mcp%2F1.0.0`. The name is `unknown` when neither is usable.
 - `tomtom-plan-route` explains each route as well as measuring it:
   - Every route lists its `roads`: the numbered roads over 1 km, the 10 longest in driving order, each with the number on its signs and the kind of road. It also lists its `countries` in driving order, with the distance, driving time, toll road and motorway length in each.
   - Each alternative carries `comparedToFirstRoute`: the extra time and distance, the roads only it takes, and what it adds or avoids compared with the first route, such as tolls, ferries, motorways, low-emission zones, traffic delay and road closures.
@@ -40,9 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `departAt` and `arriveAt` take a time without a UTC offset as local time at the origin or destination. "Leave at 8:00" now means 8am where the trip starts, not 8am UTC. `departureTime` and `arrivalTime` come back in UTC, and the result says to give the user local times. When live traffic finds no route at all, as when a mountain pass is shut for the season, the error says what to try instead.
 
 ### Changed
-- Over HTTP, `client` in the `TomTom-Upstream-Metadata` response header and in the logs follows the same rule: a request without an `Mcp-Session-Id` is named by its raw `User-Agent`, where until now it was `unknown`.
-- **BREAKING**: Over HTTP, the server allows no cross-origin browser requests unless `ALLOWED_ORIGINS` lists the origins that need them. Until now it allowed any origin by default. AI clients that connect from a desktop app or a server are not affected. Set `ALLOWED_ORIGINS=*` to allow any origin, and the server warns at startup that it does.
-- **BREAKING**: Calling `tomtom-reverse-geocode` or `tomtom-dynamic-map` with an input removed in 1.6.12 returns an error that says what changed. The call does not run. Until now the schema stripped an unknown input and ran the call. `details` carries the tool, the last release that had the previous contract (`1.6.11`) and the inputs that triggered it.
 - **BREAKING**: The model sees 8 tools, shaped around tasks rather than endpoints. A place is named directly wherever a tool takes one (`{ query }` or `{ position }`), and an area in `where`, so no geocode or category lookup comes first:
   - `tomtom-discover-places` replaces `tomtom-fuzzy-search`, `tomtom-poi-search`, `tomtom-nearby`, `tomtom-area-search`, `tomtom-ev-search` and `tomtom-search-along-route`.
     - **Modes:** `where.mode` is `within` (up to 10 city, district or neighbourhood names, each searched within its outline, or its bounding box when it has none, or a `boundingBox` or `geometries`), `nearby` (a `position` or a landmark `query`, with `radiusMeters`), `alongRoute` (places within `withinMeters` of a drive between `locations`, up to 100, in the order the drive reaches them), `maxDetour` (stops along a drive between `locations`, within `maxDetourTimeSeconds`, in the order `sortBy` names: the order the drive reaches them or the extra time each adds) or `global`. `within` returns the places nearest the centre of each area first, and only those inside the area: the Search API lets in places just past an outline's edge, such as a café in Falkensee for Berlin. An area named with words such as "city centre" or "old town" is the place it names: "Utrecht city centre" searches Utrecht.
@@ -77,11 +73,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `sample`, the properties of the first two features, with long strings and arrays cut.
 - Compact places drop `id`, and the address parts `freeformAddress` already spells out: `streetName`, `streetNumber`, `postalCode`, and `country` when `countryCode` is there. Distances are whole metres. `response_detail: "full"` keeps them all.
 - `tomtom-data-viz` takes a bare array of GeoJSON Features, in `geojson` or at `data_url`, as well as a FeatureCollection, a Feature or a geometry, a GeometryCollection included.
-- The maps-sdk is 1.0.0, its first stable release, with MapLibre GL JS 6.15, which that release requires.
-  - `PUBLIC_HEALTH_TECHNOLOGY_COMPANY` is a POI category, which `tomtom-poi-categories` returns and searches take.
+- The maps-sdk is 1.0.0-rc.7, with MapLibre GL JS 6.15, which that release requires.
   - Ten POI sub-categories have codes of their own, such as `SCHOOL_GENERIC`, which `tomtom-poi-categories` returns. A place in one of them carries that code rather than its parent's, such as `SCHOOL`.
   - `zh-Hans` and `zh-Hant` get answers in Simplified and Traditional Chinese, and `hi-IN`, `ja-JP`, `en-CA` and `es-MX` are answered where they returned an error.
   - A rate-limited TomTom request waits before it retries, instead of retrying at once.
+
+### Fixed
+- Tools take an object or array argument sent as a JSON string, or an array whose items are, as Claude sometimes sends them. A place nested deeper, such as in `where.locations`, is taken the same way. "Plan a route from Rotterdam to Amsterdam" used to fail a few times in Claude before it worked. A place in neither shape gets an error naming both.
+
+## [1.6.16] - 2026-11-13
+
+### Added
+- Every response to the MCP endpoint carries a `Tracking-Id`, the id the server's log lines for that request carry. Quote it when reporting a problem. A request that arrives with a UUID `Tracking-Id`, as every request through TomTom's API gateway does, keeps it, and sends it on the TomTom API calls it makes for that request, so the gateway's records of both and the server's logs share one id.
+- Every request to the MCP endpoint or the OAuth metadata logs one `Request completed` line once it is answered: its status, how long it took, the JSON-RPC method, the client and whether it signed in with an API key or OAuth. Health checks are not logged.
+- Every tool call logs one `Tool called` line: the tool, its `outcome` (`ok`, `tool_error`, `upstream_error`, `retired` or `previous_contract`), how long it took and the size in bytes of what the model and the app received. It names the optional inputs the call sent and the option it chose for an input with a fixed list, never the values the caller typed. A `tomtom-dynamic-map` call that drew its map with routes missing is marked `degraded`.
+- Every log line of a request carries its `trackingId`, client and `User-Agent`. Set `SESSION_HASH_SECRET` and it also carries `session`, which groups the lines of one conversation: a keyed hash of the client's `Mcp-Session-Id`, or of ChatGPT's `x-openai-session`, never the id itself. Without the secret, lines carry no session.
+- For a workforce user, the logs say whether their API key was scoped to their MCP project, or why it was not: they have no MCP project, or the project lookup failed. In both cases they keep the freemium key.
+- The logs say which upstream a failure came from. A failed TomTom API call logs one line with the `upstream` (for example `tomtom-routing`), the kind of error, its status and how long the call took, without the API's own error text. A failed ULS, Account API or `data_url` call names its `upstream` too, for example `uls-api-key` or `data-url`. Every such line reads `Upstream call failed`, whichever upstream it was.
+- In HTTP mode, the server serves Prometheus metrics at `/metrics` on port 9090 (`METRICS_PORT`), a port of its own, so they never reach the public one. They count and time requests by JSON-RPC method, status and sign-in method; tool calls by tool, outcome and client family (`claude`, `openai`, `vscode`, `canary`, `other` or `unknown`), with the size of their results and the optional inputs they sent; and calls to each upstream with their failures by kind. Rejected bearer tokens are counted by reason: `missing`, `untrusted_issuer`, `expired` or `invalid`. `mcp_build_info` carries the running version. Every label takes a value from a fixed list, never a raw client name or input value.
+- A tool canary checks the TomTom APIs behind a running server: `CANARY_MCP_URL=<server>/mcp TOMTOM_API_KEY=<key> node dist/canary.esm.js` geocodes, reverse geocodes, searches, looks up POI categories, plans a route and reads traffic, and checks each answer, a geocode within 1 km and a route of 30 to 60 km for example. It logs one `Canary result` line per check and exits with `1` when any fails.
+- `tomtom-dynamic-map` says when a route it was asked for could not be calculated: its summary carries `routesNote`, e.g. "1 of 3 routes could not be calculated: retry for the missing ones.", next to the routes it did draw. When retrying will not help, as with an API key that may not plan routes, the note says why instead. When no route could be calculated, the call fails instead of returning a map without routes.
+
+### Changed
+- **BREAKING**: Over HTTP, the server allows no cross-origin browser requests unless `ALLOWED_ORIGINS` lists the origins that need them. Until now it allowed any origin by default. AI clients that connect from a desktop app or a server are not affected. Set `ALLOWED_ORIGINS=*` to allow any origin, and the server warns at startup that it does.
 - A tool that fails because an upstream did answers with one plain message per kind of failure, for example "The TomTom service is busy: wait a moment and retry." It no longer passes on the upstream's own error text, and neither a TomTom `400` nor a failed `data_url`, such as a `404`, carries `details` any more. An error the server did not expect answers "The request failed: retry, or tell the user." instead of its raw message. Inputs the maps-sdk rejects before it calls TomTom, such as a latitude above 90, are not an upstream failure: the call is a `tool_error`, and `details` lists each invalid input with what is wrong with it.
 - Calls to the TomTom APIs time out after 10 seconds, as the ULS and Account API calls already did. A call that times out answers "The TomTom service took too long to answer: retry."
 - `tomtom-search-along-route` reports no route between its two ends as nothing found: "No route connects the origin and destination: check that both can be reached by road."
@@ -95,10 +109,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ALLOWED_ORIGINS=*` allows any origin. Until now the server read `*` as an origin name and allowed none.
 - An error response over HTTP carries the request's `id` only when it is a string or an integer, and `null` otherwise. Until now any value was sent back, and an `id` of `0` came back as `null`.
 - When Entra cannot hand out its signing keys, a request fails with `503` instead of `401`, so clients are no longer sent to sign in again while Entra is down.
+
+## [1.6.15] - 2026-11-02
+
+### Added
+- Calling a removed tool by name returns an error naming the tool to use instead, or why none does, rather than `Tool not found`. The error's `details` carry the tool, the last release that listed it and the replacements the client is offered. This covers `tomtom-static-map`, `tomtom-waypoint-routing`, `tomtom-ev-routing`, `tomtom-reachable-range` and `tomtom-get-viz-data`. Removed tools stay out of the tool list, so they cost the model nothing.
+- Every call to the TomTom APIs names the AI client in its `TomTom-User-Agent`, after the server's own name and version, e.g. `TomTomMCPSDKHttp/<version> openai-mcp%20(Codex)`. This covers the server's calls and the MCP apps' calls, over HTTP and stdio, so local installs now send the client's name too. The name is the client's `clientInfo.name`, percent-encoded so it stays one token. Over HTTP, a request without an `Mcp-Session-Id`, as ChatGPT sends its tool calls, is named by its raw `User-Agent` instead, e.g. `openai-mcp%2F1.0.0`. The name is `unknown` when neither is usable.
+
+### Changed
+- Over HTTP, `client` in the `TomTom-Upstream-Metadata` response header and in the logs follows the same rule: a request without an `Mcp-Session-Id` is named by its raw `User-Agent`, where until now it was `unknown`.
+- **BREAKING**: Calling a tool with an input removed in 1.6.12, or with a string where `tomtom-traffic`'s `categoryFilter` or `timeValidityFilter` now takes a list, returns an error that says what changed. The call does not run. Until now the schema stripped an unknown input and ran the call. `details` carries the tool, the last release that had the previous contract (`1.6.11`) and the inputs that triggered it.
+
+### Fixed
 - Reading an MCP app whose bundle is missing on the server fails with a JSON-RPC error, the app's URI in its `data`, instead of returning an error page that showed the server's file path.
-- In the map of places and routes, the place you click hides behind its popup after you switch the map between light and dark. Until now, once you had switched, its pin showed through.
-- In the `tomtom-data-viz` app, the number on a cluster of points is set in the map's own typeface. Until now the map asked for a font the style doesn't have and fell back to the browser's.
-- Tools take an object or array argument sent as a JSON string, or an array whose items are, as Claude sometimes sends them. A place nested deeper, such as in `where.locations`, is taken the same way. "Plan a route from Rotterdam to Amsterdam" used to fail a few times in Claude before it worked. A place in neither shape gets an error naming both.
 
 ## [1.6.14] - 2026-10-27
 
