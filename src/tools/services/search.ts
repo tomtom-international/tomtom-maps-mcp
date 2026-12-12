@@ -13,40 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
- * The search tools that are not a variant of "find places": reverse geocoding
- * (the opposite direction) and the POI category lookup (optional, since
- * `discover-places` resolves natural language itself).
+ * The POI category lookup: the search tool that is not a variant of "find places",
+ * and optional, since `discover-places` resolves natural language itself.
  */
 
-import type {
-  PoiCategoriesParams,
-  ReverseGeocodeSearchParams,
-} from "../../schemas/search/searchSchema";
-import { fetchPOICategories, reverseGeocode } from "../../services/search/searchService";
+import type { PoiCategoriesParams } from "../../schemas/search/searchSchema";
+import { fetchPOICategories } from "../../services/search/searchService";
 import { logger } from "../../utils/logger";
-import {
-  buildCompressedResponse,
-  buildErrorResponse,
-  buildToolResponse,
-  trimSearchResponse,
-} from "../shared/response-trimmer";
+import { buildCompressedResponse, buildErrorResponse } from "../shared/response-trimmer";
 import type { ToolResponse } from "../shared/tool-entry";
-
-export async function reverseGeocodeHandler(
-  params: ReverseGeocodeSearchParams
-): Promise<ToolResponse> {
-  const { position, show_ui = false, response_detail = "compact", ...options } = params;
-  logger.debug({ lng: position[0], lat: position[1] }, "Reverse geocoding");
-  try {
-    const result = await reverseGeocode(position, options);
-    return await buildToolResponse(result, trimSearchResponse, {
-      showUI: show_ui,
-      responseDetail: response_detail,
-    });
-  } catch (error: unknown) {
-    return buildErrorResponse(error);
-  }
-}
 
 /**
  * POI categories is not a data tool: it returns a small static lookup table, so

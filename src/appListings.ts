@@ -32,7 +32,6 @@ const TOOLS_LIST: Record<string, Listing> = {
   "tomtom-report-app-status": "app-only",
   "tomtom-discover-places": { app: PLACES_AND_ROUTES, showUi: true },
   "tomtom-locate-place": { app: PLACES_AND_ROUTES, showUi: true },
-  "tomtom-reverse-geocode": { app: PLACES_AND_ROUTES, showUi: true },
   "tomtom-poi-categories": { app: PLACES_AND_ROUTES, showUi: false },
   "tomtom-plan-route": { app: PLACES_AND_ROUTES, showUi: true },
   "tomtom-get-traffic": { app: TRAFFIC_INCIDENTS, showUi: true },

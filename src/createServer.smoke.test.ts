@@ -57,7 +57,6 @@ describe("createServer wiring", () => {
       "tomtom-locate-place",
       "tomtom-plan-route",
       "tomtom-poi-categories",
-      "tomtom-reverse-geocode",
     ]);
     expect(agentVisible).toHaveLength(DEFAULT_TOOLS.length);
   });

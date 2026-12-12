@@ -49,7 +49,13 @@ export async function runCanary(
     passed &&= pass;
     (pass ? logger.info : logger.error).call(
       logger,
-      { case: canaryCase.tool, pass, durationMs, slow: durationMs > SLOW_CASE_MS, failures },
+      {
+        case: canaryCase.name ?? canaryCase.tool,
+        pass,
+        durationMs,
+        slow: durationMs > SLOW_CASE_MS,
+        failures,
+      },
       "Canary result"
     );
   }

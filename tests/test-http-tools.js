@@ -95,20 +95,6 @@ function validateDiscoverResponse(data, mode, searchedMode) {
 }
 
 /**
- * Validate reverse geocode response (SDK GeoJSON Feature).
- * Expected: { type: "Feature", properties: { address: { freeformAddress } } }
- */
-function validateReverseGeocodeResponse(data, mode) {
-  if (data.type !== "Feature") return `expected Feature, got ${data.type}`;
-  if (!data.properties) return "missing properties";
-  if (!data.properties.address) return "missing properties.address";
-  const addr = data.properties.address;
-  if (!addr.freeformAddress && !addr.streetName) return "address missing freeformAddress/streetName";
-
-  return null;
-}
-
-/**
  * Validate a tomtom-plan-route response.
  * Expected: { type: "FeatureCollection", features: [{ properties: { summary } }] }
  */
@@ -205,20 +191,13 @@ const SCENARIOS = {
       params: { query: "Utrecht", response_detail: "geometry" },
       validate: (data) => checkLocateResponse(data, { located: "Utrecht", boundary: true }),
     },
+    {
+      name: "Locate a position",
+      params: { position: [4.8897, 52.374], language: "en-US", response_detail: "compact" },
+      validate: (data) => checkLocateResponse(data, { located: "Amsterdam" }),
+    },
   ],
 
-  "tomtom-reverse-geocode": [
-    {
-      name: "Reverse geocode compact",
-      params: { position: [4.8897, 52.374], language: "en-US", response_detail: "compact" },
-      validate: (data) => validateReverseGeocodeResponse(data, "compact"),
-    },
-    {
-      name: "Reverse geocode full",
-      params: { position: [4.8897, 52.374], language: "en-US", response_detail: "full" },
-      validate: (data) => validateReverseGeocodeResponse(data, "full"),
-    },
-  ],
 
   "tomtom-discover-places": [
     {
