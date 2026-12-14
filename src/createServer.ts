@@ -23,6 +23,7 @@ import { logToolCalls } from "./tools/callLog/toolCallLog";
 import { leaveHiddenToolsUnlisted } from "./tools/hiddenTools";
 import { registerTools } from "./tools/register";
 import { answerRetiredTools } from "./tools/retiredTools";
+import { listToolsFromOverride } from "./tools/toolListOverride";
 import { logger } from "./utils/logger";
 import { VERSION } from "./version";
 
@@ -80,6 +81,7 @@ export async function createServer(clientApps?: ClientApps): Promise<McpServer> 
   const withoutApps = registerTools(server);
   answerRetiredTools(server);
   leaveHiddenToolsUnlisted(server);
+  listToolsFromOverride(server);
   logToolCalls(server);
   const hideApps = () => {
     for (const hide of withoutApps) hide();

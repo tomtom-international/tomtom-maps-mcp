@@ -48,6 +48,7 @@ import { httpErrorResponse } from "./httpErrorResponses";
 import { startMetricsServer } from "./metrics/metricsServer";
 import { RequestContextHolder } from "./requestContextHolder";
 import { type AuthMethod, logRequests } from "./requestLog";
+import { toolListOverride } from "./tools/toolListOverride";
 import { ErrorWithData, errorOutcome, FaultError } from "./types/types";
 import { logger } from "./utils/logger";
 import { readVersion } from "./utils/readVersion";
@@ -157,6 +158,8 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
   const { port = appConfig.port, allowedOrigins = appConfig.allowedOrigins } = options;
   const { ciamTenantId, ciamDomain, workforceTenantId, authorizationServerUrl } = config;
   warnIfMapsEnvSet();
+  // Read at startup, so a wrong TOOL_LIST_OVERRIDE stops the server rather than each request.
+  toolListOverride(config);
   const oauthConfigured = !!(ciamTenantId && ciamDomain);
   if (oauthConfigured && config.oauthAudiences.length === 0) {
     throw new FaultError(

@@ -170,6 +170,7 @@ TOMTOM_API_KEY=your_api_key npx @tomtom-org/tomtom-mcp@latest
 | `CANARY_MCP_URL` | Tool canary only (`node dist/canary.esm.js`). The MCP endpoint it checks, called with `TOMTOM_API_KEY` | - |
 | `SESSION_HASH_SECRET` | HTTP only. Key for the `session` field of the log lines, a hash of the client's session id that groups the lines of one conversation without logging the id. Unset, the lines carry no session | - |
 | `MCP_APPS` | Stdio only. `false` gives the client only the data tools, without maps; `true` gives every tool. Unset, the client's `initialize` decides. Over HTTP, use `?apps=` on the MCP URL (see [Clients without MCP apps](#clients-without-mcp-apps)) | - |
+| `TOOL_LIST_OVERRIDE` | Testing only. A saved `tools/list` result the server lists instead of its own tools; calls still run today's tools (see [Acting as a client with an old tool list](#acting-as-a-client-with-an-old-tool-list)). A server with a public `MCP_BASE_URL` refuses to start with it | - |
 
 ---
 
@@ -474,9 +475,20 @@ In CI it runs from `tomtom-internal/tomtom-mcp-infra` (workflow `oauth-e2e.yml`)
 
 ### Protocol probe
 
-`pnpm run test:e2e:protocol` connects to the server over HTTP and checks what a client sees on the wire: every tool listed with its MCP app, every app resource served as an MCP app with its CSP, and only the usable tools, with no app parts, with `?apps=false`. The expected listing is the same table the in-process tests use (`src/appListings.ts`). It calls no TomTom API.
+`pnpm run test:e2e:protocol` connects to the server over HTTP and checks what a client sees on the wire: every tool listed with its MCP app, every app resource served as an MCP app with its CSP, and only the usable tools, with no app parts, with `?apps=false`. The expected listing is the same table the in-process tests use (`src/appListings.ts`).
+
+It also acts as a client that saved an earlier release's tool list (`e2e/oldToolLists.spec.ts`). It calls every tool in each list saved in `e2e/fixtures/toolLists/`. Each call must reach the tool, the retired-tool answer or the contract-change answer, never the SDK's "not found" or input-validation error. Locally, the server's fake key makes each TomTom call fail, which still shows the tool was reached.
 
 By default it starts the build in `dist` (run `pnpm build` first) and probes it; CI runs it this way on every pull request. `PROTOCOL_TARGET=prod` or `dev` probes a deployment instead, with the API key in `TOMTOM_API_KEY`.
+
+#### Acting as a client with an old tool list
+
+`TOOL_LIST_OVERRIDE` names a saved `tools/list` result. A server started with it lists those tools instead of its own. Calls still run today's tools and retired-tool answers, so any MCP client connected to it acts like one that cached the old list. Only a server without a public `MCP_BASE_URL` accepts it.
+
+```bash
+npx tsx scripts/save-tool-list.ts 1.6.16   # saves e2e/fixtures/toolLists/1.6.16.json
+TOOL_LIST_OVERRIDE=e2e/fixtures/toolLists/1.6.16.json pnpm dev:http
+```
 
 ### Project Structure
 ```

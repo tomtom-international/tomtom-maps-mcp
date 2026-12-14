@@ -16,6 +16,7 @@
 
 import { defineConfig } from "@playwright/test";
 import { config } from "dotenv";
+import { OVERRIDE_PORT, OVERRIDE_TOOL_LIST } from "./e2e/fixtures/protocolClient";
 
 config();
 
@@ -23,19 +24,33 @@ const probesLocalBuild = (process.env.PROTOCOL_TARGET ?? "local") === "local";
 
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: "protocol.spec.ts",
+  testMatch: ["protocol.spec.ts", "oldToolLists.spec.ts"],
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,
   retries: 0,
   reporter: [["list"], ...(process.env.CI ? [["github"] as const] : [])],
   webServer: probesLocalBuild
-    ? {
-        command: "node dist/indexHttp.esm.js",
-        port: 3000,
-        timeout: 30_000,
-        reuseExistingServer: !process.env.CI,
-        env: { PORT: "3000", LOG_LEVEL: "warn" },
-      }
+    ? [
+        {
+          command: "node dist/indexHttp.esm.js",
+          port: 3000,
+          timeout: 30_000,
+          reuseExistingServer: !process.env.CI,
+          env: { PORT: "3000", LOG_LEVEL: "warn" },
+        },
+        {
+          command: "node dist/indexHttp.esm.js",
+          port: OVERRIDE_PORT,
+          timeout: 30_000,
+          reuseExistingServer: !process.env.CI,
+          env: {
+            PORT: String(OVERRIDE_PORT),
+            METRICS_PORT: "9091",
+            LOG_LEVEL: "warn",
+            TOOL_LIST_OVERRIDE: OVERRIDE_TOOL_LIST,
+          },
+        },
+      ]
     : undefined,
 });

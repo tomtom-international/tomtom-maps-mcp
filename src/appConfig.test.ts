@@ -73,6 +73,14 @@ describe("getAppConfig", () => {
     expect(config.ulsClientId).toBe("https://legacy-client-id.example.com");
   });
 
+  it("takes TOOL_LIST_OVERRIDE as a path, and an empty value as unset", () => {
+    expect(getAppConfig({}).toolListOverride).toBeUndefined();
+    expect(getAppConfig({ TOOL_LIST_OVERRIDE: "" }).toolListOverride).toBeUndefined();
+    expect(getAppConfig({ TOOL_LIST_OVERRIDE: "lists/1.6.16.json" }).toolListOverride).toBe(
+      "lists/1.6.16.json"
+    );
+  });
+
   it("disables the test authorize client unless the env var is exactly 'true'", () => {
     expect(getAppConfig({}).testAuthorizeClientEnabled).toBe(false);
     expect(getAppConfig({ TEST_AUTHORIZE_CLIENT_ENABLED: "1" }).testAuthorizeClientEnabled).toBe(
