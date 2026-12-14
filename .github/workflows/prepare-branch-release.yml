@@ -1,0 +1,121 @@
+name: Prepare branch release
+
+# Releases a branch other than main, such as a hotfix (1.6.17) or a preview (1.8.0-rc.1):
+# commits and tags the version bump there, then starts branch-release.yml on the tag.
+# CONTRIBUTING.md § Releasing describes both release flows.
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch to release from, not main (e.g. release/1.6.16)'
+        required: true
+        type: string
+      version:
+        description: 'Version to release (e.g. 1.6.17 or 1.8.0-rc.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-branch-release-${{ inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  bump-tag-and-release:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write # push the bump commit and its tag
+      actions: write # start branch-release.yml on the tag
+    steps:
+      - name: Check the inputs
+        id: inputs
+        env:
+          BRANCH: ${{ inputs.branch }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          version="${VERSION#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "::error::The version must look like 1.6.17 or 1.8.0-rc.1, not '$VERSION'."
+            exit 1
+          fi
+          branch="${BRANCH#refs/heads/}"
+          if [[ "$branch" == "main" ]]; then
+            echo "::error::To release main, publish a GitHub release: prepare-release.yml handles it."
+            exit 1
+          fi
+          if ! git check-ref-format --branch "$branch" > /dev/null; then
+            echo "::error::'$BRANCH' is not a branch name."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.inputs.outputs.branch }}
+
+      # GitHub runs the copy of a workflow that the tag's commit holds, so the
+      # branch must already have branch-release.yml.
+      - name: Check the branch can run branch-release.yml
+        env:
+          BRANCH: ${{ steps.inputs.outputs.branch }}
+        run: |
+          if [[ ! -f .github/workflows/branch-release.yml ]]; then
+            echo "::error::$BRANCH has no .github/workflows/branch-release.yml. Cherry-pick the commit that added it to main onto $BRANCH, then run this again."
+            exit 1
+          fi
+
+      - name: Check the version
+        env:
+          VERSION: ${{ steps.inputs.outputs.version }}
+          TAG: ${{ steps.inputs.outputs.tag }}
+        run: |
+          current=$(jq -r .version package.json)
+          # --include-prerelease ranks 1.8.0-rc.2 above 1.8.0-rc.1 and below 1.8.0; sort -V does not.
+          if ! npx --yes semver@7.8.6 --include-prerelease --range ">$current" "$VERSION" > /dev/null; then
+            echo "::error::$VERSION is not greater than $current, the version on this branch."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "::error::The tag $TAG already exists."
+            exit 1
+          fi
+          package=$(jq -r .name package.json)
+          if [[ -n "$(npm view "$package@$VERSION" version 2> /dev/null)" ]]; then
+            echo "::error::$package@$VERSION is already on npm."
+            exit 1
+          fi
+
+      - name: Set the version
+        env:
+          VERSION: ${{ steps.inputs.outputs.version }}
+        run: |
+          yq -i -o=json ".version = \"${VERSION}\"" package.json
+          yq -i -o=json ".version = \"${VERSION}\"" manifest-binary.json
+          sed -i "s/export const VERSION = \".*\";/export const VERSION = \"${VERSION}\";/" src/version.ts
+
+      # Pushed with GITHUB_TOKEN, so neither push starts another workflow.
+      - name: Commit, tag and push
+        env:
+          BRANCH: ${{ steps.inputs.outputs.branch }}
+          TAG: ${{ steps.inputs.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json manifest-binary.json src/version.ts
+          git commit -m "Release version '${TAG}'"
+          git tag "$TAG"
+          git push --atomic origin "HEAD:refs/heads/${BRANCH}" "refs/tags/${TAG}"
+
+      - name: Start branch-release.yml on the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.inputs.outputs.tag }}
+        run: |
+          gh workflow run branch-release.yml --ref "$TAG"
+          echo "Started branch-release.yml on $TAG: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/branch-release.yml" >> "$GITHUB_STEP_SUMMARY"

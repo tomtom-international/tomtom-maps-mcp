@@ -15,9 +15,38 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  update-package-version-and-push-commit:
+  # A release published by hand on a tag from another branch must not bump main.
+  # Those go through prepare-branch-release.yml.
+  check-tag-on-main:
     runs-on: ubuntu-22.04
     if: ${{ startsWith(github.event.release.tag_name || inputs.tag_name, 'v') }}
+    outputs:
+      on-main: ${{ steps.check.outputs.on-main }}
+    env:
+      TAG_NAME: ${{ github.event.release.tag_name || inputs.tag_name }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: check
+        id: check
+        # A tag that does not exist yet counts as main's: a manual run may name the tag the Release workflow creates.
+        run: |
+          if git rev-parse -q --verify "refs/tags/${TAG_NAME}^{commit}" > /dev/null \
+            && ! git merge-base --is-ancestor "refs/tags/${TAG_NAME}" HEAD; then
+            echo "::notice::${TAG_NAME} is not on main, so main is left alone. Release other branches with prepare-branch-release.yml."
+            echo "on-main=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "on-main=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  update-package-version-and-push-commit:
+    runs-on: ubuntu-22.04
+    needs: [check-tag-on-main]
+    if: ${{ needs.check-tag-on-main.outputs.on-main == 'true' }}
     permissions:
       contents: write
     env:

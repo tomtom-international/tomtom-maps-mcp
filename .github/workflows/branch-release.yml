@@ -1,0 +1,153 @@
+name: Branch release
+
+# Started by prepare-branch-release.yml on its tag. Publishes the Docker image, npm package
+# and MCPB bundles of that one commit without moving any `latest` tag, then the GitHub release.
+# CONTRIBUTING.md § Releasing has the npm dist-tag each version gets.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: branch-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      npm-tag: ${{ steps.resolve.outputs.npm-tag }}
+      prerelease: ${{ steps.resolve.outputs.prerelease }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check the tag and pick the npm dist-tag
+        id: resolve
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [[ "$REF" != refs/tags/v* ]]; then
+            echo "::error::Run this on a release tag. prepare-branch-release.yml starts it."
+            exit 1
+          fi
+          tag="${REF#refs/tags/}"
+          version=$(jq -r .version package.json)
+          # A tag from main points at the commit before its bump, so this also keeps main's releases out.
+          if [[ "v$version" != "$tag" ]]; then
+            echo "::error::package.json on $tag says $version: the tag is not on its version bump commit."
+            exit 1
+          fi
+          if [[ "$version" == *-* ]]; then
+            npm_tag=next
+            prerelease=true
+          else
+            npm_tag="latest-${version%.*}"
+            prerelease=false
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "npm-tag=$npm_tag" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: [resolve]
+    permissions:
+      contents: read
+      packages: write
+    # Same pin as build.yml: see the note there before moving it.
+    uses: docker/github-builder/.github/workflows/build.yml@v1.14.0
+    with:
+      output: image
+      push: true
+      platforms: linux/amd64,linux/arm64
+      meta-images: ghcr.io/${{ github.repository }}
+      meta-tags: |
+        type=raw,value=v${{ needs.resolve.outputs.version }}
+      meta-flavor: |
+        latest=false
+      sign: false
+      cache: true
+    secrets:
+      registry-auths: |
+        - registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+  mcpb:
+    needs: [resolve]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build-mcpb.yml
+
+  # After the image and the bundles, because a version published to npm can't be published again.
+  npm:
+    needs: [resolve, image, mcpb]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          NPM_TAG: ${{ needs.resolve.outputs.npm-tag }}
+        run: |
+          package=$(jq -r .name package.json)
+          if [[ -n "$(npm view "$package@$VERSION" version 2> /dev/null)" ]]; then
+            echo "$package@$VERSION is already on npm, from an earlier run."
+            exit 0
+          fi
+          pnpm publish --no-git-checks --tag "$NPM_TAG"
+
+  # Created with GITHUB_TOKEN, so no `release: published` event fires: prepare-release.yml
+  # leaves main alone and build-mcpb.yml uploads no second set of bundles.
+  github-release:
+    needs: [resolve, npm]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download the MCPB bundles
+        uses: actions/download-artifact@v4
+        with:
+          pattern: tomtom-maps-mcp-*
+          path: dist/mcpb
+          merge-multiple: true
+
+      - name: Create the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          prerelease: ${{ needs.resolve.outputs.prerelease }}
+          make_latest: 'false'
+          body: |
+            Released from a branch other than main. `latest` on npm and Docker stays on the main release.
+
+            - npm: `npm install @tomtom-org/tomtom-mcp@${{ needs.resolve.outputs.version }}` (dist-tag `${{ needs.resolve.outputs.npm-tag }}`)
+            - Docker: `docker pull ghcr.io/${{ github.repository }}:v${{ needs.resolve.outputs.version }}`
+
+            The changes are in CHANGELOG.md at this tag.
+          files: |
+            dist/mcpb/tomtom-maps-mcp-darwin-arm64.mcpb
+            dist/mcpb/tomtom-maps-mcp-linux-x64.mcpb
+            dist/mcpb/tomtom-maps-mcp-win32-x64.mcpb

@@ -11,6 +11,8 @@ on:
     types: [ checks_requested ]
   release:
     types: [published]
+  # branch-release.yml builds a branch release's bundles from its tag with this.
+  workflow_call:
 
 jobs:
   pre-check:
@@ -36,9 +38,10 @@ jobs:
   build-mcpb:
     name: Build MCPB (${{ matrix.platform }}-${{ matrix.arch }})
     needs: [pre-check]
+    # A called workflow sees its caller's event: workflow_dispatch is branch-release.yml.
     if: |
       always() &&
-      (github.event_name == 'release' || github.event_name == 'pull_request' || needs.pre-check.outputs.skip-workflow == 'false')
+      (github.event_name == 'release' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || needs.pre-check.outputs.skip-workflow == 'false')
     strategy:
       fail-fast: false
       matrix:
