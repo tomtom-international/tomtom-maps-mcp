@@ -37,12 +37,11 @@ const LOCAL = "http://localhost:3000";
 const OLD_LIST: ListToolsResult = {
   tools: [
     {
-      name: "tomtom-fuzzy-search",
-      description: "Search for places.",
+      name: "tomtom-static-map",
+      description: "Draw a map image.",
       inputSchema: {
         type: "object",
-        properties: { query: { type: "string" } },
-        required: ["query"],
+        properties: { center: { type: "object" } },
       },
     },
   ],
@@ -80,20 +79,17 @@ describe("a server with TOOL_LIST_OVERRIDE", () => {
 
   it("answers a listed retired tool, naming replacements the file doesn't list", async () => {
     const client = await connectWithOverride(path);
-    const result = await client.callTool({
-      name: "tomtom-fuzzy-search",
-      arguments: { query: "coffee" },
-    });
+    const result = await client.callTool({ name: "tomtom-static-map", arguments: {} });
     await client.close();
 
     const [content] = CallToolResultSchema.parse(result).content;
     expect(result.isError).toBe(true);
     expect(content?.type === "text" && JSON.parse(content.text)).toEqual({
-      error: RETIRED_TOOLS.get("tomtom-fuzzy-search")?.message,
+      error: RETIRED_TOOLS.get("tomtom-static-map")?.message,
       details: {
-        tool: "tomtom-fuzzy-search",
-        lastRelease: "1.6.16",
-        replacedBy: ["tomtom-discover-places", "tomtom-locate-place"],
+        tool: "tomtom-static-map",
+        lastRelease: "1.6.10",
+        replacedBy: ["tomtom-dynamic-map"],
       },
     });
   });
@@ -132,7 +128,7 @@ describe("toolListOverride", () => {
   });
 
   it("refuses JSON that isn't a tools/list result", () => {
-    const path = saved(JSON.stringify([{ name: "tomtom-fuzzy-search" }]));
+    const path = saved(JSON.stringify([{ name: "tomtom-static-map" }]));
     expect(() => toolListOverride({ toolListOverride: path, baseUrl: LOCAL })).toThrow(
       /holds no tools\/list result/
     );
