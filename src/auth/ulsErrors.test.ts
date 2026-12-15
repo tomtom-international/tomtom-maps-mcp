@@ -27,7 +27,7 @@ import {
   UnknownError,
 } from "../types/types";
 import { logger } from "../utils/logger";
-import { fromUlsResponse } from "./ulsErrors";
+import { fromUlsResponse, isUlsScopeRefusal } from "./ulsErrors";
 
 vi.mock("../utils/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -90,5 +90,24 @@ describe("fromUlsResponse", () => {
     expect(await metricValues("mcp_upstream_failures_total")).toEqual([
       { labels: { upstream: "uls-api-key", error_kind: "ForbiddenError" }, value: 1 },
     ]);
+  });
+});
+
+describe("isUlsScopeRefusal", () => {
+  it("recognizes ULS refusing the project scope of an API key", () => {
+    expect(isUlsScopeRefusal(fromUlsResponse("uls-api-key", 400, { error: "invalid_scope" }))).toBe(
+      true
+    );
+  });
+
+  it.each([
+    ["a refused subject token", fromUlsResponse("uls-api-key", 400, { error: "invalid_grant" })],
+    [
+      "a refused Account API token",
+      fromUlsResponse("uls-token-exchange", 400, { error: "invalid_scope" }),
+    ],
+    ["an error from elsewhere", new ForbiddenError("denied", { error: "invalid_scope" })],
+  ])("leaves %s alone", (_case, error) => {
+    expect(isUlsScopeRefusal(error)).toBe(false);
   });
 });

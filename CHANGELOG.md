@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Every signed-in user gets an API key scoped to their MCP project, whether they sign in with a TomTom account, pay as they go or use their company's sign-in. The server picks the first active project the user can write to that has an active bundle with the MCP Server product, and asks ULS for a key scoped to that project and bundle. The freemium key is now only the fallback: when the user has no such project, when the lookup fails or when ULS refuses the scope. The `MCP project lookup` log line says which key the user got, and why.
+- The server remembers each user's MCP project for 5 minutes, or for 1 minute when it found none or ULS refused its scope, so most tool calls need only the key exchange. The lookup reads up to 200 projects per page from the Account API's `project.v3` service and fetches the details of the projects the user can write to, four at a time.
+
 ## [1.7.0] - 2026-12-02
 
 ### Added

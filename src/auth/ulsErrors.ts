@@ -17,7 +17,7 @@
 import {
   type Upstream,
   type ErrorKind,
-  type ErrorWithData,
+  ErrorWithData,
   FaultError,
   ForbiddenError,
   IncorrectError,
@@ -73,4 +73,13 @@ export function fromUlsResponse(
   );
   upstreamFailuresTotal.inc({ upstream, error_kind: failure.name });
   return failure;
+}
+
+/** Whether ULS refused to scope an API key to the requested project or bundle. */
+export function isUlsScopeRefusal(error: unknown): boolean {
+  return (
+    error instanceof ErrorWithData &&
+    error.upstream === "uls-api-key" &&
+    error.data.error === "invalid_scope"
+  );
 }
