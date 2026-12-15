@@ -45,6 +45,28 @@ If you find a bug or have a suggestion for improving the project:
 5. You may be asked to make additional changes before your PR is accepted
 6. Once approved, a maintainer will merge your PR
 
+### Releasing
+
+Maintainers release in one of two ways:
+
+- **From `main`**, publish a GitHub release tagged `vX.Y.Z`. *Prepare release* commits the version bump to
+  `main`, and *Release* publishes the Docker image and the npm package as `latest` and attaches the MCPB
+  bundles.
+- **From another branch**, for a hotfix on an older version or a preview, run *Prepare branch release* with
+  the branch and the version. It commits the version bump to that branch and tags it. *Branch release* then
+  builds the Docker image, the npm package and the MCPB bundles from that tagged commit and creates the
+  GitHub release. Neither `latest` tag moves:
+
+  | Version      | npm dist-tag | Docker tag    | GitHub release                |
+  | ------------ | ------------ | ------------- | ----------------------------- |
+  | `1.6.17`     | `latest-1.6` | `v1.6.17`     | a release, not marked Latest  |
+  | `1.8.0-rc.1` | `next`       | `v1.8.0-rc.1` | a pre-release                 |
+
+  The version must be greater than the one in the branch's `package.json`, and not already tagged or on
+  npm. The branch must hold `.github/workflows/branch-release.yml`: for a branch cut before it was added,
+  cherry-pick the commit that added it. The branch is not merged back into `main`, which keeps its own
+  version; add the release's changelog section to `main` in a pull request.
+
 ## Developer Certificate of Origin (DCO)
 
 All contributions must be signed-off according to the Developer Certificate of Origin (DCO). This attests that you have the right to contribute the code you are submitting.
