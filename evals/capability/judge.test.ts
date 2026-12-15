@@ -221,6 +221,16 @@ describe("keyRefusedIn", () => {
         ),
       ])
     ).toBe("tomtom-traffic");
+    for (const refusal of [
+      "TomTom refused this request for the server's API key (TOMTOM_API_KEY): its account has used up its free requests",
+      "TomTom refused this request for the signed-in user's account: it has used up its free requests",
+      "TomTom refused the API key because it only accepts requests from the websites it lists",
+      "TomTom rejected the API key of the user's sign-in: reconnect to sign in again.",
+    ]) {
+      expect(keyRefusedIn([call("tomtom-locate-place", JSON.stringify({ error: refusal }))])).toBe(
+        "tomtom-locate-place"
+      );
+    }
     expect(
       keyRefusedIn([
         call(

@@ -21,6 +21,7 @@ import { upstreamDurationSeconds, upstreamFailuresTotal } from "../../metrics/me
 import {
   BusyError,
   type ErrorKind,
+  type ErrorWithData,
   type Upstream,
   FaultError,
   ForbiddenError,
@@ -32,8 +33,12 @@ import {
 } from "../../types/types";
 import { inputIssues, REQUEST_FAILED_MESSAGE } from "../../utils/apiErrorHandler";
 import { logger } from "../../utils/logger";
+import { type ApiKeySource, currentApiKeySource } from "./tomtomClient";
 
-const KIND_BY_CODE: Record<SDKErrorCode, { kind: ErrorKind; message: string }> = {
+/** A failure's message, or how to word it from the failure when who can fix it varies. */
+type Message = string | ((error: SDKError) => string);
+
+const KIND_BY_CODE: Record<SDKErrorCode, { kind: ErrorKind; message: Message }> = {
   RATE_LIMITED: {
     kind: BusyError,
     message: "The TomTom service is busy: wait a moment and retry.",
@@ -52,15 +57,9 @@ const KIND_BY_CODE: Record<SDKErrorCode, { kind: ErrorKind; message: string }> =
   },
   INVALID_CREDENTIALS: {
     kind: ForbiddenError,
-    message:
-      "TomTom rejected the API key as missing or invalid: check the server's TOMTOM_API_KEY or the request's tomtom-api-key header, or reconnect to sign in again",
+    message: () => INVALID_KEY_MESSAGE[currentApiKeySource()],
   },
-  INSUFFICIENT_PERMISSIONS: {
-    kind: ForbiddenError,
-    message:
-      "TomTom refused this request for the API key: its account has used up its free requests for this API, its plan does not include this API, or this API is not among the key's products. " +
-      "Retrying will not help, so tell the user. Plans and free allowances: https://docs.tomtom.com/pricing",
-  },
+  INSUFFICIENT_PERMISSIONS: { kind: ForbiddenError, message: refusedKeyMessage },
   NOT_FOUND: {
     kind: NotFoundError,
     message: "The TomTom service found nothing for this request: change the inputs.",
@@ -91,6 +90,57 @@ const KIND_BY_CODE: Record<SDKErrorCode, { kind: ErrorKind; message: string }> =
   },
 };
 
+const PRICING = "Plans and free allowances: https://docs.tomtom.com/pricing";
+
+const INVALID_KEY_MESSAGE: Record<ApiKeySource, string> = {
+  environment:
+    "TomTom rejected the API key as missing or invalid: check the server's TOMTOM_API_KEY.",
+  "tomtom-api-key":
+    "TomTom rejected the API key as missing or invalid: check the request's tomtom-api-key header.",
+  oauth: "TomTom rejected the API key of the user's sign-in: reconnect to sign in again.",
+};
+
+const REFUSED_KEY_MESSAGE: Record<ApiKeySource, string> = {
+  environment:
+    "TomTom refused this request for the server's API key (TOMTOM_API_KEY): its account has used up its free requests for this API, its plan does not include this API, or this API is not among the key's products. " +
+    `Retrying will not help, so tell the user. ${PRICING}`,
+  "tomtom-api-key":
+    "TomTom refused this request for the API key in the tomtom-api-key header: its account has used up its free requests for this API, its plan does not include this API, or this API is not among the key's products. " +
+    `Retrying will not help, so tell the user. ${PRICING}`,
+  oauth:
+    "TomTom refused this request for the signed-in user's account: it has used up its free requests for this API, or its plan does not include this API. " +
+    `Retrying will not help, so tell the user, who can upgrade their plan at https://my.tomtom.com. ${PRICING}`,
+};
+
+// A key restricted to the websites it lists refuses every server, which sends no website
+const DOMAIN_RESTRICTED_KEY_MESSAGE =
+  "TomTom refused the API key because it only accepts requests from the websites it lists, and this server's requests come from none of them: use a key without a domain restriction. " +
+  "Retrying will not help, so tell the user.";
+
+function refusedKeyMessage(error: SDKError): string {
+  return apiErrorCodeOf(error) === "InvalidReferer"
+    ? DOMAIN_RESTRICTED_KEY_MESSAGE
+    : REFUSED_KEY_MESSAGE[currentApiKeySource()];
+}
+
+const apiErrorCodeOf = (error: SDKError) =>
+  error instanceof SDKServiceError ? error.apiErrorCode : undefined;
+
+/** The SDK's failure as this server's error kind, its data the fields the failure's log line carries. */
+function serviceFailure(error: SDKError, upstream: Upstream): ErrorWithData {
+  const { kind, message } = KIND_BY_CODE[error.code];
+  const apiErrorCode = apiErrorCodeOf(error);
+  return new kind(
+    typeof message === "string" ? message : message(error),
+    {
+      code: error.code,
+      status: error instanceof SDKServiceError ? error.status : undefined,
+      ...(apiErrorCode && { apiErrorCode }),
+    },
+    { cause: error, upstream }
+  );
+}
+
 export async function upstreamCall<T>(
   upstream: Upstream,
   run: (signal: AbortSignal) => Promise<T>
@@ -107,15 +157,12 @@ export async function upstreamCall<T>(
         { cause: error }
       );
     }
-    const status = error instanceof SDKServiceError ? error.status : undefined;
-    const { kind, message } = KIND_BY_CODE[error.code];
-    const failure = new kind(message, { code: error.code, status }, { cause: error, upstream });
+    const failure = serviceFailure(error, upstream);
     logger.error(
       {
         upstream,
         errorKind: failure.name,
-        code: error.code,
-        status,
+        ...failure.data,
         elapsedMs: Math.round(performance.now() - started),
       },
       "Upstream call failed"

@@ -20,6 +20,7 @@ import dotenv from "dotenv";
 import { getAppConfig } from "../../appConfig";
 import { UNKNOWN_CLIENT } from "../../clientSession";
 import { RequestContextHolder } from "../../requestContextHolder";
+import type { AuthMethod } from "../../requestLog";
 import { ForbiddenError } from "../../types/types";
 import { logger } from "../../utils/logger";
 import {
@@ -74,7 +75,11 @@ applyServerIdentity(MCP_SERVER_USER_AGENT_STDIO);
 interface ApiKeyContext {
   /** Unset for a request that cannot call the TomTom API, so none was looked up. */
   apiKey: string | undefined;
+  source: AuthMethod;
 }
+
+/** Where the API key a call spends came from, and so who can fix a key TomTom refuses. */
+export type ApiKeySource = AuthMethod | "environment";
 
 /**
  * AsyncLocalStorage for proper per-request context isolation
@@ -97,6 +102,11 @@ export function runWithApiKey<T>(context: ApiKeyContext, fn: () => T): T {
 export function getEffectiveApiKey(): string | undefined {
   const context = apiKeyContext.getStore();
   return context ? context.apiKey : getStaticApiKey();
+}
+
+/** The source of the effective API key: the server's environment outside an HTTP request. */
+export function currentApiKeySource(): ApiKeySource {
+  return apiKeyContext.getStore()?.source ?? "environment";
 }
 
 /**

@@ -119,7 +119,7 @@ export function outageIn(toolViews: readonly JudgeToolView[]): string | undefine
 
 /** How the server, in this tree and the 1.6 line, words TomTom refusing the API key. */
 const KEY_REFUSED =
-  /TomTom (?:rejected the API key|refused this request for the API key)|TomTom API key may be invalid/;
+  /TomTom (?:rejected the API key|refused this request for|refused the API key)|TomTom API key may be invalid/;
 
 /**
  * The tool a call to which TomTom refused for the API key. Every later call would be refused too,
