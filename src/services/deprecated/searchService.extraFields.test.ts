@@ -55,7 +55,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const withKey = <T>(call: () => Promise<T>) => runWithApiKey({ apiKey: "fake-key" }, call);
+const withKey = <T>(call: () => Promise<T>) =>
+  runWithApiKey({ apiKey: "fake-key", source: "tomtom-api-key" }, call);
 
 const sentParams = () => {
   expect(requested).toHaveLength(1);

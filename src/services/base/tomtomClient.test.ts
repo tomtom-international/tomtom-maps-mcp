@@ -23,23 +23,23 @@ process.env.TOMTOM_API_KEY = "test-api-key";
 import { TomTomConfig } from "@tomtom-org/maps-sdk/core";
 import { geocode } from "@tomtom-org/maps-sdk/services";
 import { RequestContextHolder } from "../../requestContextHolder";
-import { cannedApiResponse } from "../shared/cannedApiResponses";
-import { recordFetch } from "../shared/recordFetch";
 import { AI_CLIENTS } from "../../testClients";
 import { ForbiddenError } from "../../types/types";
 import { VERSION } from "../../version";
+import { cannedApiResponse } from "../shared/cannedApiResponses";
+import { recordFetch } from "../shared/recordFetch";
 import {
   isHttpMode,
-  serverUserAgentName,
-  setHttpMode,
   requireApiKey,
   runWithApiKey,
+  serverUserAgentName,
+  setHttpMode,
   tomtomCallParams,
 } from "./tomtomClient";
 
 const inRequestOf = <T>(client: string, fn: () => T): T =>
   RequestContextHolder.run({ trackingId: "request-1", client }, () =>
-    runWithApiKey({ apiKey: "request-key" }, fn)
+    runWithApiKey({ apiKey: "request-key", source: "tomtom-api-key" }, fn)
   );
 
 // The `tomtom-user-agent` key is absent from the public GlobalConfig type
@@ -66,13 +66,15 @@ describe("TomTom Client", () => {
   });
 
   it("should use the request's own key inside a request", () => {
-    expect(runWithApiKey({ apiKey: "request-key" }, () => requireApiKey())).toBe("request-key");
+    expect(
+      runWithApiKey({ apiKey: "request-key", source: "tomtom-api-key" }, () => requireApiKey())
+    ).toBe("request-key");
   });
 
   it("should never fall back to the server's key inside a request that has none", () => {
-    expect(() => runWithApiKey({ apiKey: undefined }, () => requireApiKey())).toThrow(
-      ForbiddenError
-    );
+    expect(() =>
+      runWithApiKey({ apiKey: undefined, source: "tomtom-api-key" }, () => requireApiKey())
+    ).toThrow(ForbiddenError);
   });
 
   it("should tag the maps-sdk global config at module load so SDK calls are attributed to the MCP", () => {
@@ -163,7 +165,7 @@ describe("tomtomCallParams", () => {
     const trackingId = "0b7e3f52-6a1d-4c9e-9f3a-2d5b8c7e1a40";
 
     await RequestContextHolder.run({ trackingId, client: "claude-ai" }, () =>
-      runWithApiKey({ apiKey: "request-key" }, () =>
+      runWithApiKey({ apiKey: "request-key", source: "tomtom-api-key" }, () =>
         geocode({ ...tomtomCallParams(), query: "Amsterdam Centraal" })
       )
     );

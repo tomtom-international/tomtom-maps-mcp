@@ -42,6 +42,7 @@ import { getTrafficIncidents } from "./traffic/trafficService";
 
 vi.mock("./base/tomtomClient", () => ({
   tomtomCallParams: () => ({ apiKey: "offline-test-key" }),
+  currentApiKeySource: () => "environment",
 }));
 
 const amsterdam: Position = [4.89707, 52.377956];

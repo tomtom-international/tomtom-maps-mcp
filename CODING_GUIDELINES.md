@@ -156,7 +156,8 @@ below restates those. Everything here is a judgement Biome and `tsc` cannot make
   - The message may name the parameters, and names the next valid action: "Unknown POI categories. Use
     tomtom-poi-categories to find valid category codes." An `IncorrectError`'s `data` reaches the model as
     `details` (`toErrorPayload`), so the offending and valid values go there. An upstream's error reaches it
-    as one generic message per kind, with no `details`: its status and text stay in the logs.
+    as a fixed message per kind, with no `details`: its status, code and text stay in the logs. A refused
+    API key's message also names who can fix it, from where the key came from (`currentApiKeySource()`).
 - **Geometry reaches the model only when asked for** ([ADR 0001](./docs/adr/0001-geometry-serves-integrators.md)):
   a tool with geometry offers `response_detail: "geometry"` and builds it through `geometry-response.ts`.
 - **Every tool input reaches the API request** ([ADR 0008](./docs/adr/0008-tool-inputs-reach-the-sdk.md)); the

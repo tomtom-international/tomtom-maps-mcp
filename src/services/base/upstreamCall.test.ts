@@ -33,6 +33,7 @@ import {
 } from "../../types/types";
 import { toErrorPayload } from "../../utils/apiErrorHandler";
 import { logger } from "../../utils/logger";
+import { type ApiKeySource, runWithApiKey } from "./tomtomClient";
 import { upstreamCall } from "./upstreamCall";
 
 vi.mock("../../utils/logger", () => ({
@@ -137,25 +138,92 @@ describe("upstreamCall", () => {
     expect(logger.error).not.toHaveBeenCalled();
   });
 
-  it("tells the model a missing or unknown key is the server's or the request's to fix", async () => {
-    const error = await failWith(new SDKServiceError(UPSTREAM_TEXT, "FuzzySearch", 401)).catch(
-      (caught) => caught
+  const failInContext = (source: ApiKeySource, error: SDKError) => {
+    const call = () => failWith(error).catch((caught) => caught);
+    return source === "environment" ? call() : runWithApiKey({ apiKey: "key", source }, call);
+  };
+
+  it.each([
+    ["environment", "the server's TOMTOM_API_KEY"],
+    ["tomtom-api-key", "the request's tomtom-api-key header"],
+    ["oauth", "reconnect to sign in again"],
+  ] as const)("tells the model where to fix a missing or unknown %s key", async (source, fix) => {
+    const error = await failInContext(
+      source,
+      new SDKServiceError(UPSTREAM_TEXT, "FuzzySearch", 401)
     );
 
-    expect(error.message).toContain("TOMTOM_API_KEY");
-    expect(error.message).toContain("tomtom-api-key header");
+    expect(error).toBeInstanceOf(ForbiddenError);
+    expect(error.message).toContain(fix);
+    for (const other of ["TOMTOM_API_KEY", "tomtom-api-key header", "sign in"].filter(
+      (hint) => !fix.includes(hint)
+    )) {
+      expect(error.message).not.toContain(other);
+    }
   });
 
-  it("names every cause of a 403, none of them an invalid key, and where plans are listed", async () => {
-    const error = await failWith(new SDKServiceError(UPSTREAM_TEXT, "FuzzySearch", 403)).catch(
-      (caught) => caught
+  it.each([
+    ["environment", "the server's API key (TOMTOM_API_KEY)"],
+    ["tomtom-api-key", "the API key in the tomtom-api-key header"],
+  ] as const)(
+    "names every cause of a 403 on a %s key, none of them an invalid key",
+    async (source, key) => {
+      const error = await failInContext(
+        source,
+        new SDKServiceError(UPSTREAM_TEXT, "FuzzySearch", 403)
+      );
+
+      expect(error.message).toContain(key);
+      expect(error.message).toMatch(/free requests/);
+      expect(error.message).toMatch(/plan does not include/);
+      expect(error.message).toMatch(/not among the key's products/);
+      expect(error.message).toMatch(/Retrying will not help/);
+      expect(error.message).not.toMatch(/invalid/);
+      expect(error.message).toContain("https://docs.tomtom.com/pricing");
+    }
+  );
+
+  it("tells a signed-in user's 403 to upgrade their plan, not to edit a key they never chose", async () => {
+    const error = await failInContext(
+      "oauth",
+      new SDKServiceError(UPSTREAM_TEXT, "FuzzySearch", 403)
     );
 
+    expect(error.message).toMatch(/signed-in user's account/);
     expect(error.message).toMatch(/free requests/);
-    expect(error.message).toMatch(/plan does not include/);
-    expect(error.message).toMatch(/not among the key's products/);
-    expect(error.message).not.toMatch(/invalid/);
-    expect(error.message).toContain("https://docs.tomtom.com/pricing");
+    expect(error.message).toContain("upgrade their plan at https://my.tomtom.com");
+    expect(error.message).not.toMatch(/key's products|TOMTOM_API_KEY|tomtom-api-key/);
+  });
+
+  it("tells the model a key restricted to websites cannot serve this server", async () => {
+    const refused = new SDKServiceError(UPSTREAM_TEXT, "FuzzySearch", 403, {
+      apiErrorCode: "InvalidReferer",
+    });
+
+    const error = await failInContext("tomtom-api-key", refused);
+
+    expect(error).toBeInstanceOf(ForbiddenError);
+    expect(error.message).toMatch(/only accepts requests from the websites it lists/);
+    expect(error.message).toMatch(/use a key without a domain restriction/);
+    expect(error.data).toEqual({
+      code: "INSUFFICIENT_PERMISSIONS",
+      status: 403,
+      apiErrorCode: "InvalidReferer",
+    });
+    expect(toErrorPayload(error)).toEqual({ error: error.message });
+  });
+
+  it("logs TomTom's own error code beside the status", async () => {
+    const refused = new SDKServiceError(UPSTREAM_TEXT, "FuzzySearch", 403, {
+      apiErrorCode: "Forbidden",
+    });
+
+    await failWith(refused).catch(() => undefined);
+
+    expect(vi.mocked(logger.error).mock.calls[0][0]).toMatchObject({
+      status: 403,
+      apiErrorCode: "Forbidden",
+    });
   });
 
   it("keeps the status of a failed API response for the log", async () => {

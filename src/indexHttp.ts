@@ -270,7 +270,7 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
         bearer && keyNeeded && oauth ? await resolveOAuthApiKey(bearer, oauth) : apiKey;
 
       setUpstreamMetadata(res, authMethod, clientSession.clientName);
-      await runWithApiKey({ apiKey: resolvedApiKey ?? undefined }, async () => {
+      await runWithApiKey({ apiKey: resolvedApiKey ?? undefined, source: authMethod }, async () => {
         await transport.handleRequest(req, res, req.body);
       });
     } catch (error) {

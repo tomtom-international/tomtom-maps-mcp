@@ -89,7 +89,7 @@ const CLIENT_NAME = "openai-mcp (Codex)";
 
 function withFakeKey<T>(fn: () => Promise<T>): Promise<T> {
   return RequestContextHolder.run({ trackingId: "request-1", client: CLIENT_NAME }, () =>
-    runWithApiKey({ apiKey: FAKE_KEY }, fn)
+    runWithApiKey({ apiKey: FAKE_KEY, source: "tomtom-api-key" }, fn)
   );
 }
 
