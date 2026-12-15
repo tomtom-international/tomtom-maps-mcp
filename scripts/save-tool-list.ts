@@ -24,7 +24,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { APPS_CLIENT } from "../src/inMemoryClient";
+import { APPS_CLIENT } from "../src/clientApps";
 
 const TOOL_LISTS = new URL("../e2e/fixtures/toolLists/", import.meta.url);
 

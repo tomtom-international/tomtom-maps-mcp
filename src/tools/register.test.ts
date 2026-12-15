@@ -23,9 +23,9 @@ import type { ToolEntry, ToolResponse } from "./shared/tool-entry";
 const mockRegisterAppTool = vi.fn();
 const mockRegisterAppResourceFromPath = vi.fn().mockResolvedValue(undefined);
 
-vi.mock("@modelcontextprotocol/ext-apps/server", () => ({
+vi.mock("@modelcontextprotocol/ext-apps/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@modelcontextprotocol/ext-apps/server")>()),
   registerAppTool: mockRegisterAppTool,
-  RESOURCE_URI_META_KEY: "ui/resourceUri",
 }));
 
 vi.mock("./shared/resource-registry", () => ({

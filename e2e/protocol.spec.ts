@@ -24,8 +24,9 @@ import {
   LISTED_FOR_TEXT_ONLY,
   listed,
 } from "../src/appListings";
+import { APPS_CLIENT } from "../src/clientApps";
 import { APP_CSP } from "../src/tools/shared/app-csp";
-import { APPS_CLIENT, connect, target } from "./fixtures/protocolClient";
+import { connect, target } from "./fixtures/protocolClient";
 
 test.describe(`${target}: the MCP protocol over HTTP`, () => {
   test("lists every tool with its app, and every app resource, to an apps client", async () => {

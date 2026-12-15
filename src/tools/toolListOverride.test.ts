@@ -22,7 +22,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { CallToolResultSchema, type ListToolsResult } from "@modelcontextprotocol/sdk/types.js";
 import { describe, expect, it, vi } from "vitest";
 import { createServer } from "../createServer";
-import { APPS_CLIENT } from "../inMemoryClient";
+import { APPS_CLIENT } from "../clientApps";
 import { FaultError, IncorrectError } from "../types/types";
 import { RETIRED_TOOLS } from "./retiredTools";
 import { listToolsFromOverride, toolListOverride } from "./toolListOverride";

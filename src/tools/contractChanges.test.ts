@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-import { EXTENSION_ID, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { Client, type ClientOptions } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { APPS_CLIENT } from "../clientApps";
 import { createServer } from "../createServer";
 import { isRecord } from "../utils/record";
 import { CONTRACT_CHANGES, contractChangeFor } from "./contractChanges";
@@ -31,10 +31,6 @@ vi.mock("../services/search/searchService", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../services/search/searchService")>()),
   fetchPOICategories: async () => ({ poiCategories: [{ id: 9379, name: "Bar" }] }),
 }));
-
-const APPS_CLIENT: ClientOptions = {
-  capabilities: { extensions: { [EXTENSION_ID]: { mimeTypes: [RESOURCE_MIME_TYPE] } } },
-};
 
 async function connect(name: string, options: ClientOptions = APPS_CLIENT): Promise<Client> {
   const server = await createServer();

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { EXTENSION_ID, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { Client, type ClientOptions } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { fileURLToPath } from "node:url";
@@ -33,10 +32,6 @@ const TARGET_VARIABLE = "PROTOCOL_TARGET";
 export const target = process.env[TARGET_VARIABLE] ?? "local";
 // No probed method needs a TomTom API to answer, so the build under test takes any key.
 const apiKey = target === "local" ? "protocol-probe-key" : process.env.TOMTOM_API_KEY;
-
-export const APPS_CLIENT: ClientOptions = {
-  capabilities: { extensions: { [EXTENSION_ID]: { mimeTypes: [RESOURCE_MIME_TYPE] } } },
-};
 
 /** Connects to the target's MCP endpoint, or to mcpUrl when given. */
 export async function connect(

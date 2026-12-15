@@ -23,18 +23,17 @@ import {
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import { expect, test } from "@playwright/test";
-import {
-  APPS_CLIENT,
-  connect,
-  OVERRIDE_PORT,
-  OVERRIDE_TOOL_LIST,
-  target,
-} from "./fixtures/protocolClient";
+import { APPS_CLIENT } from "../src/clientApps";
+import { connect, OVERRIDE_PORT, OVERRIDE_TOOL_LIST, target } from "./fixtures/protocolClient";
 
 // A client that saved an earlier release's tools/list calls those tools on today's server. Each
-// call must run a tool, as it did in that release: never the SDK's "not found" or input-validation
-// refusal, the retired-tool answer or the contract-change answer. Save another release with
-// scripts/save-tool-list.ts.
+// call must run the tool, as it did in that release, through to its TomTom call: never the SDK's
+// "not found" or input-validation refusal, the retired-tool or contract-change answer, or the
+// tool's own refusal. Save another release with scripts/save-tool-list.ts.
+test.skip(
+  target !== "local",
+  "Every call reaches the TomTom API, so it runs on the local server's fake key only"
+);
 
 const TOOL_LISTS = fileURLToPath(new URL("fixtures/toolLists/", import.meta.url));
 
@@ -80,12 +79,40 @@ function sampleValue(schema: JsonSchema): unknown {
   }
 }
 
+// The inputs a call with only the required ones lacks for the tool to run. The data stays
+// inline, so no call fetches a URL.
+const GEOJSON = JSON.stringify({
+  type: "FeatureCollection",
+  features: [
+    {
+      type: "Feature",
+      properties: {},
+      geometry: { type: "Point", coordinates: [4.9041, 52.3676] },
+    },
+  ],
+});
+const RUNNABLE_INPUTS: Record<string, Record<string, unknown>> = {
+  "tomtom-nearby": { poiCategories: ["RESTAURANT"] },
+  "tomtom-area-search": { center: [4.89707, 52.377956], radius: 1000 },
+  "tomtom-dynamic-map": { markers: [{ lat: 52.3676, lon: 4.9041 }] },
+  "tomtom-data-viz": { geojson: GEOJSON },
+  "tomtom-get-app-data": {
+    tool: "tomtom-data-viz",
+    arguments: { layers: [{ type: "markers" }], geojson: GEOJSON },
+  },
+};
+
+// The answers of a tool that ran and called TomTom with the fake key: rejected with network, or
+// unreachable without it, as in a sandbox.
+const FAKE_KEY_FAILURE =
+  /^(TomTom rejected the API key|The TomTom service is unavailable right now)/;
+
 function savedTools(path: string): Tool[] {
   return ListToolsResultSchema.parse(JSON.parse(readFileSync(path, "utf8"))).tools;
 }
 
 async function expectCallable(mcpUrl: string | undefined, tool: Tool): Promise<void> {
-  const args = sampleArguments(tool.inputSchema);
+  const args = { ...sampleArguments(tool.inputSchema), ...RUNNABLE_INPUTS[tool.name] };
   const client = await connect("?apps=true", APPS_CLIENT, mcpUrl);
   const result = CallToolResultSchema.parse(
     await client.callTool({ name: tool.name, arguments: args })
@@ -98,17 +125,13 @@ async function expectCallable(mcpUrl: string | undefined, tool: Tool): Promise<v
   expect(text, "The SDK refused the call: the tool is gone, or its inputs changed").not.toMatch(
     /^MCP error/
   );
-  // The retired-tool and contract-change answers name the last release that ran the call.
-  const { error, details } = JSON.parse(text);
-  expect(details?.lastRelease, `The call didn't run the tool: ${error}`).toBeUndefined();
-  // Otherwise the tool ran and failed, such as on the local server's fake key.
+  const { error } = JSON.parse(text);
+  expect(error, "The call didn't reach the tool's TomTom call").toMatch(FAKE_KEY_FAILURE);
 }
 
 const localOverrideUrl = `http://localhost:${OVERRIDE_PORT}/mcp`;
 
 test.describe(`${target}: a client holding the tool list it saved from ${basename(OVERRIDE_TOOL_LIST, ".json")}`, () => {
-  test.skip(target !== "local", "Only a local server takes TOOL_LIST_OVERRIDE");
-
   test("is listed those tools by a server with TOOL_LIST_OVERRIDE", async () => {
     const client = await connect("?apps=true", APPS_CLIENT, localOverrideUrl);
     const { tools } = await client.listTools();
@@ -126,10 +149,10 @@ test.describe(`${target}: a client holding the tool list it saved from ${basenam
   }
 });
 
-// Remote targets take no override, so the test sends the saved tools' calls itself.
+// The server lists only one saved list, so the test sends the other lists' calls itself.
 for (const file of readdirSync(TOOL_LISTS).filter((name) => name.endsWith(".json"))) {
   const path = join(TOOL_LISTS, file);
-  if (target === "local" && path === OVERRIDE_TOOL_LIST) continue;
+  if (path === OVERRIDE_TOOL_LIST) continue;
 
   test.describe(`${target}: a client holding the ${basename(file, ".json")} tool list`, () => {
     for (const tool of savedTools(path)) {

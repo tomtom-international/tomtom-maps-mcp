@@ -18,7 +18,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { APPS_CLIENT, connectInMemory } from "./inMemoryClient";
+import { APPS_CLIENT } from "./clientApps";
+import { connectInMemory } from "./inMemoryClient";
 
 const TOOLS_LIST_BUDGET_BYTES = { apps: 69_000, textOnly: 40_000 };
 const APP_BUNDLE_GZIP_BUDGET_BYTES: Record<string, number> = {

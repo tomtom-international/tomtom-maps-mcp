@@ -18,7 +18,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { APPS_CLIENT, connectInMemory } from "../inMemoryClient";
+import { APPS_CLIENT } from "../clientApps";
+import { connectInMemory } from "../inMemoryClient";
 import { tomtomDiscoverPlacesSchema } from "../schemas/search/discoverPlacesSchema";
 import {
   answerRetiredTools,

@@ -477,13 +477,13 @@ In CI it runs from `tomtom-internal/tomtom-mcp-infra` (workflow `oauth-e2e.yml`)
 
 `pnpm run test:e2e:protocol` connects to the server over HTTP and checks what a client sees on the wire: every tool listed with its MCP app, every app resource served as an MCP app with its CSP, and only the usable tools, with no app parts, with `?apps=false`. The expected listing is the same table the in-process tests use (`src/appListings.ts`).
 
-It also acts as a client that saved an earlier release's tool list (`e2e/oldToolLists.spec.ts`). It calls every tool in each list saved in `e2e/fixtures/toolLists/`. Each call must reach the tool, the retired-tool answer or the contract-change answer, never the SDK's "not found" or input-validation error. Locally, the server's fake key makes each TomTom call fail, which still shows the tool was reached.
+It also acts as a client that saved an earlier release's tool list (`e2e/oldToolLists.spec.ts`). It calls every tool in each list saved in `e2e/fixtures/toolLists/`. Each call must run the tool through to its TomTom call, which fails on the server's fake key. The SDK's "not found" or input-validation error fails the test, and so do the retired-tool and contract-change answers and the tool's own refusal of the inputs. These calls run only against the local server, so they spend no API quota.
 
 By default it starts the build in `dist` (run `pnpm build` first) and probes it; CI runs it this way on every pull request. `PROTOCOL_TARGET=prod` or `dev` probes a deployment instead, with the API key in `TOMTOM_API_KEY`.
 
 #### Acting as a client with an old tool list
 
-`TOOL_LIST_OVERRIDE` names a saved `tools/list` result. A server started with it lists those tools instead of its own. Calls still run today's tools and retired-tool answers, so any MCP client connected to it acts like one that cached the old list. Only a server without a public `MCP_BASE_URL` accepts it.
+`TOOL_LIST_OVERRIDE` names a saved `tools/list` result. A server started with it lists those tools instead of its own. Calls still run today's tools and retired-tool answers, so any MCP client connected to it acts like one that cached the old list. It answers every client with the saved list, app-only tools and app metadata included, so connect as a client that shows MCP apps. Only a server without a public `MCP_BASE_URL` accepts it.
 
 ```bash
 npx tsx scripts/save-tool-list.ts 1.6.16   # saves e2e/fixtures/toolLists/1.6.16.json
