@@ -30,6 +30,7 @@ import {
 } from "./auth/testClientMetadata";
 import { TokenExchanger } from "./auth/tokenExchanger";
 import { UlsApiKeyResolver } from "./auth/ulsApiKeyResolver";
+import { isUlsScopeRefusal } from "./auth/ulsErrors";
 import { appsOverride, type ClientApps, classifyClient } from "./clientApps";
 import { type ClientSession, clientName, mintSessionId, requestSession } from "./clientSession";
 import {
@@ -205,7 +206,7 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
   const oauth: OAuthDependencies | null = jwtVerifier && {
     jwtVerifier,
     resourceMetadataUrl,
-    workforceTenantId,
+    ulsApiKeyResolver,
     tokenExchanger,
     mcpProjectResolver,
   };
@@ -252,11 +253,9 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
     const keyNeeded = needsApiKey(req.body);
     try {
       let bearer: VerifiedBearer | undefined;
-      let mcpProject: McpProject | null = null;
       if (apiKey == null) {
         bearer = await verifyBearer(req, res, oauth);
         if (!bearer) return;
-        if (keyNeeded) mcpProject = await resolveWorkforceProject(bearer, oauth);
       }
 
       const server = await createServer(
@@ -265,9 +264,7 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
       const transport = await connectTransport(req, res, server, sessionId);
 
       const resolvedApiKey =
-        bearer && keyNeeded
-          ? await ulsApiKeyResolver.resolveApiKey(bearer.bearerToken, mcpProject ?? undefined)
-          : apiKey;
+        bearer && keyNeeded && oauth ? await resolveOAuthApiKey(bearer, oauth) : apiKey;
 
       setUpstreamMetadata(res, authMethod, clientSession.clientName);
       await runWithApiKey({ apiKey: resolvedApiKey ?? undefined }, async () => {
@@ -357,14 +354,15 @@ export async function createHttpServer(options: HttpServerOptions = {}): Promise
 interface OAuthDependencies {
   jwtVerifier: JwtVerifier;
   resourceMetadataUrl: string;
-  workforceTenantId: string | undefined;
+  ulsApiKeyResolver: UlsApiKeyResolver;
   tokenExchanger: TokenExchanger;
   mcpProjectResolver: McpProjectResolver;
 }
 
 interface VerifiedBearer {
   bearerToken: string;
-  tenantId: unknown;
+  /** `${tid}:${oid}`; absent when the token names no tenant or object id. */
+  userKey?: string;
 }
 
 interface RequestClient {
@@ -440,29 +438,60 @@ async function verifyBearer(
     sendJsonRpcError(res, 401, -32001, verification.reason, req.body);
     return undefined;
   }
-  return { bearerToken, tenantId: verification.payload?.tid };
+  const { tid, oid } = verification.payload ?? {};
+  const userKey = typeof tid === "string" && typeof oid === "string" ? `${tid}:${oid}` : undefined;
+  return { bearerToken, userKey };
 }
 
-/** A workforce user's MCP project for the key exchange; null for anyone else, logging the outcome. */
-async function resolveWorkforceProject(
+/**
+ * A signed-in user's API key, scoped to their MCP project when they have one and the freemium
+ * key otherwise. ULS refusing the scope falls back to the freemium key, and the user's next
+ * calls skip the scope for a while.
+ */
+async function resolveOAuthApiKey(
   bearer: VerifiedBearer,
-  oauth: OAuthDependencies | null
-): Promise<McpProject | null> {
-  if (!oauth || oauth.workforceTenantId == null || bearer.tenantId !== oauth.workforceTenantId) {
-    return null;
+  oauth: OAuthDependencies
+): Promise<string> {
+  const { bearerToken, userKey } = bearer;
+  const { ulsApiKeyResolver, mcpProjectResolver } = oauth;
+  if (userKey == null) {
+    logger.info({ project: "none", reason: "no-identity" }, "MCP project lookup");
+    return ulsApiKeyResolver.resolveApiKey(bearerToken);
   }
+  const mcpProject = await lookUpMcpProject(userKey, bearerToken, oauth);
+  if (mcpProject == null) return ulsApiKeyResolver.resolveApiKey(bearerToken);
   try {
-    const accountToken = await oauth.tokenExchanger.exchangeToken(bearer.bearerToken);
-    const lookup = await oauth.mcpProjectResolver.resolveMcpProject(accountToken);
+    return await ulsApiKeyResolver.resolveApiKey(bearerToken, mcpProject);
+  } catch (error) {
+    if (!isUlsScopeRefusal(error)) throw error;
+    mcpProjectResolver.rememberScopeRefused(userKey);
+    logger.warn(
+      { ...mcpProject },
+      "ULS refused the MCP project scope, falling back to the freemium key"
+    );
+    return ulsApiKeyResolver.resolveApiKey(bearerToken);
+  }
+}
+
+/** The user's MCP project; null, logging why, when they get the freemium key. */
+async function lookUpMcpProject(
+  userKey: string,
+  bearerToken: string,
+  oauth: OAuthDependencies
+): Promise<McpProject | null> {
+  try {
+    const lookup = await oauth.mcpProjectResolver.resolveMcpProject(userKey, () =>
+      oauth.tokenExchanger.exchangeToken(bearerToken)
+    );
     if (lookup.project === "scoped") {
-      logger.info({ project: "scoped", ...lookup.mcpProject }, "Workforce project lookup");
+      logger.info({ project: "scoped", ...lookup.mcpProject }, "MCP project lookup");
       return lookup.mcpProject;
     }
-    logger.info({ project: "none", reason: lookup.reason }, "Workforce project lookup");
+    logger.info({ project: "none", reason: lookup.reason }, "MCP project lookup");
     return null;
   } catch (error) {
     if (!(error instanceof ErrorWithData)) throw error;
-    logger.warn({ project: "lookup_failed", ...errorOutcome(error) }, "Workforce project lookup");
+    logger.warn({ project: "lookup_failed", ...errorOutcome(error) }, "MCP project lookup");
     return null;
   }
 }
