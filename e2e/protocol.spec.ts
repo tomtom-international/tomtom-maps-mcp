@@ -14,10 +14,8 @@
  * limitations under the License.
  */
 
-import { EXTENSION_ID, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
-import { Client, type ClientOptions } from "@modelcontextprotocol/sdk/client/index.js";
+import { RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, test } from "@playwright/test";
 import {
   APP_URIS,
@@ -26,34 +24,9 @@ import {
   LISTED_FOR_TEXT_ONLY,
   listed,
 } from "../src/appListings";
+import { APPS_CLIENT } from "../src/clientApps";
 import { APP_CSP } from "../src/tools/shared/app-csp";
-
-const MCP_URLS: Record<string, string> = {
-  local: "http://localhost:3000/mcp",
-  prod: "https://mcp.tomtom.com/maps",
-  dev: "https://mcp-dev.api-system.tomtom.com/maps",
-};
-
-const TARGET_VARIABLE = "PROTOCOL_TARGET";
-const target = process.env[TARGET_VARIABLE] ?? "local";
-// No probed method calls a TomTom API, so the build under test takes any key.
-const apiKey = target === "local" ? "protocol-probe-key" : process.env.TOMTOM_API_KEY;
-
-const APPS_CLIENT: ClientOptions = {
-  capabilities: { extensions: { [EXTENSION_ID]: { mimeTypes: [RESOURCE_MIME_TYPE] } } },
-};
-
-async function connect(query: string, options: ClientOptions = {}): Promise<Client> {
-  const mcpUrl = MCP_URLS[target];
-  if (!mcpUrl) throw new Error(`${TARGET_VARIABLE} is "${target}"; use one of local, prod, dev`);
-  if (!apiKey) throw new Error(`TOMTOM_API_KEY is not set, and ${target} needs a valid key`);
-  const client = new Client({ name: "tomtom-protocol-probe", version: "1.0.0" }, options);
-  const transport = new StreamableHTTPClientTransport(new URL(`${mcpUrl}${query}`), {
-    requestInit: { headers: { "tomtom-api-key": apiKey } },
-  });
-  await client.connect(transport);
-  return client;
-}
+import { connect, target } from "./fixtures/protocolClient";
 
 test.describe(`${target}: the MCP protocol over HTTP`, () => {
   test("lists every tool with its app, and every app resource, to an apps client", async () => {

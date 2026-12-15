@@ -1,0 +1,2060 @@
+{
+  "tools": [
+    {
+      "name": "tomtom-get-api-key",
+      "title": "Get TomTom API Key",
+      "description": "Internal tool for apps to retrieve the TomTom API key",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "Get TomTom API Key",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui": {
+          "visibility": [
+            "app"
+          ]
+        }
+      }
+    },
+    {
+      "name": "tomtom-get-app-config",
+      "title": "Get TomTom App Config",
+      "description": "Internal tool for apps to retrieve client configuration such as the attribution user-agent",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "Get TomTom App Config",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui": {
+          "visibility": [
+            "app"
+          ]
+        }
+      }
+    },
+    {
+      "name": "tomtom-get-app-data",
+      "title": "Get App Data",
+      "description": "Internal tool for the data-viz app to get data missing from the result, by running tomtom-data-viz again",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The tool whose result the app draws, from the result's _meta.tool"
+          },
+          "arguments": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "That tool call's arguments"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "not_inline",
+              "decode_failed"
+            ],
+            "description": "Why the app fetches: the result had no inline app data, or it failed to decode"
+          }
+        },
+        "required": [
+          "tool",
+          "arguments",
+          "reason"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "Get App Data",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui": {
+          "visibility": [
+            "app"
+          ]
+        }
+      }
+    },
+    {
+      "name": "tomtom-report-app-status",
+      "title": "Report App Status",
+      "description": "Internal tool for apps to report whether they drew their data",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "description": "The tool whose result the app draws",
+            "type": "string",
+            "maxLength": 64
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "drawn",
+              "failed"
+            ]
+          },
+          "source": {
+            "description": "Where the drawn data came from",
+            "type": "string",
+            "enum": [
+              "inline",
+              "fetched",
+              "response",
+              "input"
+            ]
+          },
+          "stage": {
+            "description": "Where a failure happened",
+            "type": "string",
+            "enum": [
+              "data",
+              "draw"
+            ]
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "duration_ms": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "Report App Status",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui": {
+          "visibility": [
+            "app"
+          ]
+        }
+      }
+    },
+    {
+      "name": "tomtom-geocode",
+      "title": "TomTom Geocode",
+      "description": "Convert street addresses to coordinates.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Full address to convert to coordinates. Include as much detail as possible (street, city, country) for accurate results. Examples: '1600 Pennsylvania Ave, Washington DC', 'Eiffel Tower, Paris, France'"
+          },
+          "show_ui": {
+            "default": false,
+            "description": "Request the interactive map widget. Only hosts that support MCP Apps render it. It adds no coordinates to the text response. Default: false",
+            "type": "boolean"
+          },
+          "response_detail": {
+            "default": "compact",
+            "description": "Response detail level. 'compact' (default): essential fields and point coordinates, saves tokens. 'full': the raw API response with every field, lossless and much larger.",
+            "type": "string",
+            "enum": [
+              "compact",
+              "full"
+            ]
+          },
+          "limit": {
+            "description": "Maximum number of results to return (1-100). Default: 10.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "language": {
+            "description": "Preferred language for results using IETF language tags. Examples: 'en-US', 'fr-FR', 'de-DE', 'es-ES'",
+            "type": "string"
+          },
+          "countries": {
+            "description": "Limit results to specific countries using ISO alpha-2 codes. Example: ['US'], ['FR', 'GB'], ['NL', 'DE']",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "view": {
+            "description": "Geopolitical view for disputed territories.",
+            "type": "string",
+            "enum": [
+              "Unified",
+              "AE",
+              "AR",
+              "BN",
+              "CL",
+              "CN",
+              "DZ",
+              "IL",
+              "IN",
+              "KR",
+              "MA",
+              "MY",
+              "PH",
+              "PK",
+              "RS",
+              "RU",
+              "TR",
+              "TW",
+              "US",
+              "VN"
+            ]
+          },
+          "cursor": {
+            "description": "The next page of results: the nextCursor of the previous response, with the same other parameters.",
+            "type": "string"
+          },
+          "extendedPostalCodesFor": {
+            "description": "Comma-separated index types whose results carry extended postal codes: Geo, PAD, Addr, Str, XStr, and POI for POI results. Default: every type except Geo, so listing types removes the codes from the others. Examples: 'PAD,Addr', 'Geo'.",
+            "type": "string"
+          },
+          "mapcodes": {
+            "description": "Include mapcode information in the response. Mapcodes represent specific locations within a few meters and are designed to be short, easy to recognize and communicate. Options: Local, International, Alternative. Examples: ['Local'] (local mapcode only), ['Local', 'Alternative'] (multiple types).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "position": {
+            "description": "Center position as [longitude, latitude] for location bias (GeoJSON convention). Example: [4.89707, 52.377956] for Amsterdam. Not with boundingBox.",
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "radius": {
+            "description": "Search radius in meters around position; needs position.",
+            "type": "number"
+          },
+          "boundingBox": {
+            "description": "Bounding box as [minLon, minLat, maxLon, maxLat] (GeoJSON convention). Example: [4.8, 52.3, 4.95, 52.45] for Amsterdam area. Not with position.",
+            "minItems": 4,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "entityTypeSet": {
+            "description": "Filter results by geographic entity types, comma-separated: Country, CountrySubdivision, CountrySecondarySubdivision, CountryTertiarySubdivision, Municipality, MunicipalitySubdivision, MunicipalitySecondarySubdivision, Neighbourhood, PostalCodeArea. Note: This parameter is for geographic entities only, not POIs. For POI filtering, use poiCategories instead",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "TomTom Geocode",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui/resourceUri": "ui://tomtom-map/places-and-routes/app.html",
+        "ui": {
+          "resourceUri": "ui://tomtom-map/places-and-routes/app.html"
+        }
+      }
+    },
+    {
+      "name": "tomtom-reverse-geocode",
+      "title": "TomTom Reverse Geocode",
+      "description": "Convert coordinates to addresses.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Position as [longitude, latitude] to reverse geocode (GeoJSON convention). Precision to 4+ decimal places recommended. Example: [4.89707, 52.377956]."
+          },
+          "show_ui": {
+            "default": false,
+            "description": "Request the interactive map widget. Only hosts that support MCP Apps render it. It adds no coordinates to the text response. Default: false",
+            "type": "boolean"
+          },
+          "response_detail": {
+            "default": "compact",
+            "description": "Response detail level. 'compact' (default): essential fields and point coordinates, saves tokens. 'full': the raw API response with every field, lossless and much larger.",
+            "type": "string",
+            "enum": [
+              "compact",
+              "full"
+            ]
+          },
+          "language": {
+            "description": "Preferred language for results using IETF language tags. Examples: 'en-US', 'fr-FR', 'de-DE', 'es-ES'",
+            "type": "string"
+          },
+          "view": {
+            "description": "Geopolitical view for disputed territories.",
+            "type": "string",
+            "enum": [
+              "Unified",
+              "AE",
+              "AR",
+              "BN",
+              "CL",
+              "CN",
+              "DZ",
+              "IL",
+              "IN",
+              "KR",
+              "MA",
+              "MY",
+              "PH",
+              "PK",
+              "RS",
+              "RU",
+              "TR",
+              "TW",
+              "US",
+              "VN"
+            ]
+          },
+          "radius": {
+            "description": "Search radius in meters. Default: 100",
+            "type": "number"
+          },
+          "heading": {
+            "description": "Heading direction in degrees (0-360) for improved accuracy on roads",
+            "type": "number"
+          },
+          "entityType": {
+            "description": "Filter by geography entity types, comma-separated: Country, CountrySubdivision, CountrySecondarySubdivision, CountryTertiarySubdivision, Municipality, MunicipalitySubdivision, MunicipalitySecondarySubdivision, Neighbourhood, PostalCodeArea. Not with heading, which the API then ignores.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "TomTom Reverse Geocode",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui/resourceUri": "ui://tomtom-map/places-and-routes/app.html",
+        "ui": {
+          "resourceUri": "ui://tomtom-map/places-and-routes/app.html"
+        }
+      }
+    },
+    {
+      "name": "tomtom-fuzzy-search",
+      "title": "TomTom Fuzzy Search",
+      "description": "Typo-tolerant search for addresses, points of interest, and geographies.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Natural language search query. Works with addresses, POI names, coordinates, or free-form text. Examples: 'restaurants near Central Park', 'IKEA stores', '52.3791,4.8994', 'coffee shops downtown'"
+          },
+          "show_ui": {
+            "default": false,
+            "description": "Request the interactive map widget. Only hosts that support MCP Apps render it. It adds no coordinates to the text response. Default: false",
+            "type": "boolean"
+          },
+          "response_detail": {
+            "default": "compact",
+            "description": "Response detail level. 'compact' (default): essential fields and point coordinates, saves tokens. 'full': the raw API response with every field, lossless and much larger.",
+            "type": "string",
+            "enum": [
+              "compact",
+              "full"
+            ]
+          },
+          "limit": {
+            "description": "Maximum number of results to return (1-100). Default: 10.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "language": {
+            "description": "Preferred language for results using IETF language tags. Examples: 'en-US', 'fr-FR', 'de-DE', 'es-ES'",
+            "type": "string"
+          },
+          "countries": {
+            "description": "Limit results to specific countries using ISO alpha-2 codes. Example: ['US'], ['FR', 'GB'], ['NL', 'DE']",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "view": {
+            "description": "Geopolitical view for disputed territories.",
+            "type": "string",
+            "enum": [
+              "Unified",
+              "AE",
+              "AR",
+              "BN",
+              "CL",
+              "CN",
+              "DZ",
+              "IL",
+              "IN",
+              "KR",
+              "MA",
+              "MY",
+              "PH",
+              "PK",
+              "RS",
+              "RU",
+              "TR",
+              "TW",
+              "US",
+              "VN"
+            ]
+          },
+          "cursor": {
+            "description": "The next page of results: the nextCursor of the previous response, with the same other parameters.",
+            "type": "string"
+          },
+          "extendedPostalCodesFor": {
+            "description": "Comma-separated index types whose results carry extended postal codes: Geo, PAD, Addr, Str, XStr, and POI for POI results. Default: every type except Geo, so listing types removes the codes from the others. Examples: 'PAD,Addr', 'Geo'.",
+            "type": "string"
+          },
+          "mapcodes": {
+            "description": "Include mapcode information in the response. Mapcodes represent specific locations within a few meters and are designed to be short, easy to recognize and communicate. Options: Local, International, Alternative. Examples: ['Local'] (local mapcode only), ['Local', 'Alternative'] (multiple types).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "timeZone": {
+            "description": "Used to indicate the mode in which the timeZone object should be returned. Values: iana Mode shows the IANA ID which allows the user to determine the current time zone for the POI. Usage examples: timeZone=iana",
+            "type": "string"
+          },
+          "position": {
+            "description": "Center position as [longitude, latitude] for location bias (GeoJSON convention). Example: [4.89707, 52.377956] for Amsterdam. Not with boundingBox.",
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "radius": {
+            "description": "Search radius in meters around position; needs position. Examples: 1000 (neighborhood), 5000 (city area), 20000 (metro area).",
+            "type": "number"
+          },
+          "boundingBox": {
+            "description": "Bounding box as [minLon, minLat, maxLon, maxLat] (GeoJSON convention). Example: [4.8, 52.3, 4.95, 52.45] for Amsterdam area. Not with position.",
+            "minItems": 4,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "brandSet": {
+            "description": "Filter by brand names, comma-separated. Examples: 'Starbucks', 'Marriott,Hilton'.",
+            "type": "string"
+          },
+          "connectorSet": {
+            "description": "EV connector types, comma-separated. Examples: 'IEC62196Type2CCS', 'IEC62196Type2CableAttached,Chademo', 'Tesla'.",
+            "type": "string"
+          },
+          "fuelSet": {
+            "description": "Fuel types, comma-separated: Petrol, LPG, Diesel, Biodiesel, DieselForCommercialVehicles, E85, LNG, CNG, Hydrogen, AdBlue.",
+            "type": "string"
+          },
+          "minPowerKW": {
+            "description": "Minimum charging power in kW for EV stations",
+            "type": "number"
+          },
+          "maxPowerKW": {
+            "description": "Maximum charging power in kW for EV stations",
+            "type": "number"
+          },
+          "openingHours": {
+            "description": "List of opening hours for a POI (Points of Interest).Value: `nextSevenDays` Mode shows the opening hours for next week, starting with the current day in the local time of the POI. Usage example: openingHours=nextSevenDays",
+            "type": "string"
+          },
+          "typeahead": {
+            "description": "Enable autocomplete mode for partial queries. Use for search-as-you-type interfaces.",
+            "type": "boolean"
+          },
+          "maxFuzzyLevel": {
+            "description": "Maximum fuzzy matching level (1-4)",
+            "type": "number"
+          },
+          "minFuzzyLevel": {
+            "description": "Minimum fuzzy matching level (1-4)",
+            "type": "number"
+          },
+          "entityTypeSet": {
+            "description": "Filter results by geographic entity types, comma-separated: Country, CountrySubdivision, CountrySecondarySubdivision, CountryTertiarySubdivision, Municipality, MunicipalitySubdivision, MunicipalitySecondarySubdivision, Neighbourhood, PostalCodeArea. Note: This parameter is for geographic entities only, not POIs. For POI filtering, use poiCategories instead",
+            "type": "string"
+          },
+          "idxSet": {
+            "description": "Search only these indexes, comma-separated: 'Geo' (geographies), 'PAD' (point addresses), 'Addr' (address ranges), 'Str' (streets), 'XStr' (cross streets), 'POI'.",
+            "type": "string"
+          },
+          "relatedPois": {
+            "description": "Include related points of interest: 'off', 'child', 'parent' or 'all'. Default: 'off'.",
+            "type": "string"
+          },
+          "poiCategories": {
+            "description": "Filter POI results by UPPER_SNAKE_CASE text category codes (e.g. 'RESTAURANT', 'PARKING_GARAGE'), NOT numeric IDs. IMPORTANT: Never guess codes — always call tomtom-poi-categories first with the user's intent as keywords to discover valid codes.",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "TomTom Fuzzy Search",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui/resourceUri": "ui://tomtom-map/places-and-routes/app.html",
+        "ui": {
+          "resourceUri": "ui://tomtom-map/places-and-routes/app.html"
+        }
+      }
+    },
+    {
+      "name": "tomtom-poi-search",
+      "title": "TomTom POI Search",
+      "description": "Search for a specific business or POI by name, or browse an entire POI category. Best for finding a known place (e.g. 'Starbucks') or listing all businesses of a type (e.g. the 'ITALIAN_RESTAURANT' category code from tomtom-poi-categories). Supports optional location bias but does not constrain results to a strict geographic boundary — tomtom-area-search does that.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Name of the POI to search for. If the intended query is a POI category like 'restaurant', provide an empty string for this param and use the category filter parameter to apply the desired category filter."
+          },
+          "show_ui": {
+            "default": false,
+            "description": "Request the interactive map widget. Only hosts that support MCP Apps render it. It adds no coordinates to the text response. Default: false",
+            "type": "boolean"
+          },
+          "response_detail": {
+            "default": "compact",
+            "description": "Response detail level. 'compact' (default): essential fields and point coordinates, saves tokens. 'full': the raw API response with every field, lossless and much larger.",
+            "type": "string",
+            "enum": [
+              "compact",
+              "full"
+            ]
+          },
+          "limit": {
+            "description": "Maximum number of results to return (1-100). Default: 10.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "language": {
+            "description": "Preferred language for results using IETF language tags. Examples: 'en-US', 'fr-FR', 'de-DE', 'es-ES'",
+            "type": "string"
+          },
+          "countries": {
+            "description": "Limit results to specific countries using ISO alpha-2 codes. Example: ['US'], ['FR', 'GB'], ['NL', 'DE']",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "view": {
+            "description": "Geopolitical view for disputed territories.",
+            "type": "string",
+            "enum": [
+              "Unified",
+              "AE",
+              "AR",
+              "BN",
+              "CL",
+              "CN",
+              "DZ",
+              "IL",
+              "IN",
+              "KR",
+              "MA",
+              "MY",
+              "PH",
+              "PK",
+              "RS",
+              "RU",
+              "TR",
+              "TW",
+              "US",
+              "VN"
+            ]
+          },
+          "cursor": {
+            "description": "The next page of results: the nextCursor of the previous response, with the same other parameters.",
+            "type": "string"
+          },
+          "extendedPostalCodesFor": {
+            "description": "Comma-separated index types whose results carry extended postal codes: Geo, PAD, Addr, Str, XStr, and POI for POI results. Default: every type except Geo, so listing types removes the codes from the others. Examples: 'PAD,Addr', 'Geo'.",
+            "type": "string"
+          },
+          "mapcodes": {
+            "description": "Include mapcode information in the response. Mapcodes represent specific locations within a few meters and are designed to be short, easy to recognize and communicate. Options: Local, International, Alternative. Examples: ['Local'] (local mapcode only), ['Local', 'Alternative'] (multiple types).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "timeZone": {
+            "description": "Used to indicate the mode in which the timeZone object should be returned. Values: iana Mode shows the IANA ID which allows the user to determine the current time zone for the POI. Usage examples: timeZone=iana",
+            "type": "string"
+          },
+          "position": {
+            "description": "Center position as [longitude, latitude] for location bias (GeoJSON convention). Example: [4.89707, 52.377956] for Amsterdam. Not with boundingBox.",
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "radius": {
+            "description": "Search radius in meters around position; needs position. Examples: 1000 (walking), 5000 (driving), 20000 (wide area).",
+            "type": "number"
+          },
+          "boundingBox": {
+            "description": "Bounding box as [minLon, minLat, maxLon, maxLat] (GeoJSON convention). Example: [4.8, 52.3, 4.95, 52.45] for Amsterdam area. Not with position.",
+            "minItems": 4,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "brandSet": {
+            "description": "Filter by brand names, comma-separated. Examples: 'Starbucks', 'Marriott,Hilton'.",
+            "type": "string"
+          },
+          "connectorSet": {
+            "description": "EV connector types, comma-separated. Examples: 'IEC62196Type2CCS', 'IEC62196Type2CableAttached,Chademo', 'Tesla'.",
+            "type": "string"
+          },
+          "fuelSet": {
+            "description": "Fuel types, comma-separated: Petrol, LPG, Diesel, Biodiesel, DieselForCommercialVehicles, E85, LNG, CNG, Hydrogen, AdBlue.",
+            "type": "string"
+          },
+          "minPowerKW": {
+            "description": "Minimum charging power in kW for EV stations",
+            "type": "number"
+          },
+          "maxPowerKW": {
+            "description": "Maximum charging power in kW for EV stations",
+            "type": "number"
+          },
+          "openingHours": {
+            "description": "List of opening hours for a POI (Points of Interest).Value: `nextSevenDays` Mode shows the opening hours for next week, starting with the current day in the local time of the POI. Usage example: openingHours=nextSevenDays",
+            "type": "string"
+          },
+          "typeahead": {
+            "description": "Autocomplete mode for partial queries. Use for search interfaces.",
+            "type": "boolean"
+          },
+          "relatedPois": {
+            "description": "Include related points of interest: 'off', 'child', 'parent' or 'all'. Default: 'off'.",
+            "type": "string"
+          },
+          "poiCategories": {
+            "description": "Filter POI results by UPPER_SNAKE_CASE text category codes (e.g. 'RESTAURANT', 'PARKING_GARAGE'), NOT numeric IDs. IMPORTANT: Never guess codes — always call tomtom-poi-categories first with the user's intent as keywords to discover valid codes.",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "TomTom POI Search",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui/resourceUri": "ui://tomtom-map/places-and-routes/app.html",
+        "ui": {
+          "resourceUri": "ui://tomtom-map/places-and-routes/app.html"
+        }
+      }
+    },
+    {
+      "name": "tomtom-nearby",
+      "title": "TomTom Nearby Search",
+      "description": "Find places of a kind close to a specific point. Best for 'what's around here?' queries when you have exact coordinates (lat/lon). Needs poiCategories, or a brand, fuel, connector or charging-power filter. Returns results sorted by distance. Use tomtom-area-search instead when the search area is a polygon or bounding box rather than a simple radius.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Center position as [longitude, latitude] for nearby search (GeoJSON convention). Example: [4.89707, 52.377956] for Amsterdam. Use precise coordinates from geocoding."
+          },
+          "show_ui": {
+            "default": false,
+            "description": "Request the interactive map widget. Only hosts that support MCP Apps render it. It adds no coordinates to the text response. Default: false",
+            "type": "boolean"
+          },
+          "response_detail": {
+            "default": "compact",
+            "description": "Response detail level. 'compact' (default): essential fields and point coordinates, saves tokens. 'full': the raw API response with every field, lossless and much larger.",
+            "type": "string",
+            "enum": [
+              "compact",
+              "full"
+            ]
+          },
+          "limit": {
+            "description": "Maximum number of results to return (1-100). Default: 20.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "language": {
+            "description": "Preferred language for results using IETF language tags. Examples: 'en-US', 'fr-FR', 'de-DE', 'es-ES'",
+            "type": "string"
+          },
+          "countries": {
+            "description": "Limit results to specific countries using ISO alpha-2 codes. Example: ['US'], ['FR', 'GB'], ['NL', 'DE']",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "view": {
+            "description": "Geopolitical view for disputed territories.",
+            "type": "string",
+            "enum": [
+              "Unified",
+              "AE",
+              "AR",
+              "BN",
+              "CL",
+              "CN",
+              "DZ",
+              "IL",
+              "IN",
+              "KR",
+              "MA",
+              "MY",
+              "PH",
+              "PK",
+              "RS",
+              "RU",
+              "TR",
+              "TW",
+              "US",
+              "VN"
+            ]
+          },
+          "cursor": {
+            "description": "The next page of results: the nextCursor of the previous response, with the same other parameters.",
+            "type": "string"
+          },
+          "extendedPostalCodesFor": {
+            "description": "Comma-separated index types whose results carry extended postal codes: Geo, PAD, Addr, Str, XStr, and POI for POI results. Default: every type except Geo, so listing types removes the codes from the others. Examples: 'PAD,Addr', 'Geo'.",
+            "type": "string"
+          },
+          "mapcodes": {
+            "description": "Include mapcode information in the response. Mapcodes represent specific locations within a few meters and are designed to be short, easy to recognize and communicate. Options: Local, International, Alternative. Examples: ['Local'] (local mapcode only), ['Local', 'Alternative'] (multiple types).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "timeZone": {
+            "description": "Used to indicate the mode in which the timeZone object should be returned. Values: iana Mode shows the IANA ID which allows the user to determine the current time zone for the POI. Usage examples: timeZone=iana",
+            "type": "string"
+          },
+          "brandSet": {
+            "description": "Filter by brand names, comma-separated. Examples: 'Starbucks', 'Marriott,Hilton'.",
+            "type": "string"
+          },
+          "connectorSet": {
+            "description": "EV connector types, comma-separated. Examples: 'IEC62196Type2CCS', 'IEC62196Type2CableAttached,Chademo', 'Tesla'.",
+            "type": "string"
+          },
+          "fuelSet": {
+            "description": "Fuel types, comma-separated: Petrol, LPG, Diesel, Biodiesel, DieselForCommercialVehicles, E85, LNG, CNG, Hydrogen, AdBlue.",
+            "type": "string"
+          },
+          "minPowerKW": {
+            "description": "Minimum charging power in kW for EV stations",
+            "type": "number"
+          },
+          "maxPowerKW": {
+            "description": "Maximum charging power in kW for EV stations",
+            "type": "number"
+          },
+          "openingHours": {
+            "description": "List of opening hours for a POI (Points of Interest).Value: `nextSevenDays` Mode shows the opening hours for next week, starting with the current day in the local time of the POI. Usage example: openingHours=nextSevenDays",
+            "type": "string"
+          },
+          "radius": {
+            "description": "Search radius in meters. Default: 1000. Recommended: 500 (walking), 1000 (local), 5000 (driving), 20000 (wide area).",
+            "type": "number"
+          },
+          "poiCategories": {
+            "description": "POI categories to find, as UPPER_SNAKE_CASE codes (e.g. 'RESTAURANT', 'PARKING_GARAGE'), NOT numeric IDs. Required unless brandSet, connectorSet, fuelSet, minPowerKW or maxPowerKW is given. IMPORTANT: Never guess codes — always call tomtom-poi-categories first with the user's intent as keywords to discover valid codes.",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "relatedPois": {
+            "description": "Include related points of interest: 'off', 'child', 'parent' or 'all'. Default: 'off'.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "TomTom Nearby Search",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui/resourceUri": "ui://tomtom-map/places-and-routes/app.html",
+        "ui": {
+          "resourceUri": "ui://tomtom-map/places-and-routes/app.html"
+        }
+      }
+    },
+    {
+      "name": "tomtom-poi-categories",
+      "title": "TomTom POI Categories",
+      "description": "Look up POI category codes from natural language. The poiCategories parameter of the search tools accepts only codes returned by this tool. Category codes are UPPER_SNAKE_CASE text strings (e.g. 'ITALIAN_RESTAURANT', 'PARKING_GARAGE'), not numeric IDs. Workflow: (1) extract the user's intent as keywords (e.g. 'italian restaurants in Amsterdam' → filters: ['italian restaurant']); (2) call this tool with those keywords in the filters parameter; (3) pass the returned category codes in the poiCategories parameter of search tools (fuzzy-search, poi-search, nearby, area-search). Guessed or hardcoded category codes are unreliable; this tool is the source of valid codes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filters": {
+            "description": "Keywords to find categories by name or synonym, accents ignored. Each keyword returns its best-matching categories, so 'bar' finds Bar and not Nail Salon; with several keywords, each one's best match comes first. Examples: ['gym'], ['italian restaurant'], ['parking', 'garage']. Omit to return all available POI categories.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "TomTom POI Categories",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui/resourceUri": "ui://tomtom-map/places-and-routes/app.html",
+        "ui": {
+          "resourceUri": "ui://tomtom-map/places-and-routes/app.html"
+        }
+      }
+    },
+    {
+      "name": "tomtom-area-search",
+      "title": "TomTom Area Search",
+      "description": "Find all POIs within a strict geographic boundary — polygon, bounding box, or circle. Use this when the search must be confined to a specific region (e.g. 'restaurants inside Westminster', 'hotels within this polygon'). Unlike tomtom-nearby (radius from a point) or tomtom-poi-search (location bias), this tool guarantees results are inside the defined geometry. The search area outline is omitted unless response_detail is 'geometry'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "What to search for in the area. Examples: 'restaurant', 'hotel', 'parking', 'pharmacy', 'ATM'."
+          },
+          "center": {
+            "description": "Center position as [longitude, latitude] for circular area search (GeoJSON convention). Use with radius. Example: [4.89707, 52.377956] for Amsterdam.",
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "radius": {
+            "description": "Radius in meters for circular area search. Required with center. Examples: 500, 1000, 5000.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "polygon": {
+            "description": "Polygon vertices as [[longitude, latitude], ...] (GeoJSON convention). Minimum 3 points, automatically closed. Use instead of center/radius for irregular areas.",
+            "minItems": 3,
+            "type": "array",
+            "items": {
+              "minItems": 2,
+              "maxItems": 2,
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "boundingBox": {
+            "description": "Rectangular bounding box as [[topLeftLon, topLeftLat], [bottomRightLon, bottomRightLat]] (GeoJSON convention). Use instead of center/radius or polygon. Example: [[4.8, 52.45], [4.95, 52.3]] for Amsterdam area.",
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "minItems": 2,
+              "maxItems": 2,
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "limit": {
+            "description": "Maximum number of results (1-100). Default: 10.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "poiCategories": {
+            "description": "Filter POI results by UPPER_SNAKE_CASE text category codes (e.g. 'RESTAURANT', 'PARKING_GARAGE'), NOT numeric IDs. IMPORTANT: Never guess codes — always call tomtom-poi-categories first with the user's intent as keywords to discover valid codes.",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "language": {
+            "description": "Language for results (IETF tag). Examples: 'en-US', 'de-DE'.",
+            "type": "string"
+          },
+          "show_ui": {
+            "default": false,
+            "description": "Request the interactive map widget. Only hosts that support MCP Apps render it. It adds no coordinates to the text response. Default: false",
+            "type": "boolean"
+          },
+          "response_detail": {
+            "default": "compact",
+            "description": "Response detail level. 'compact' (default): essential fields and point coordinates, no geometry. 'geometry': compact plus a 'geometry' key holding a GeoJSON FeatureCollection ([lon, lat], at most 1,000 vertices per feature); use this to get coordinates to draw or process. 'full': the raw API response, lossless and many times larger.",
+            "type": "string",
+            "enum": [
+              "compact",
+              "geometry",
+              "full"
+            ]
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "TomTom Area Search",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui/resourceUri": "ui://tomtom-map/places-and-routes/app.html",
+        "ui": {
+          "resourceUri": "ui://tomtom-map/places-and-routes/app.html"
+        }
+      }
+    },
+    {
+      "name": "tomtom-ev-search",
+      "title": "TomTom EV Charging Search",
+      "description": "Find EV charging stations with their connector types and power levels. Results carry no real-time charger availability.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "default": "",
+            "description": "Search query for EV charging stations. Can be a station name or brand (e.g., 'Tesla Supercharger', 'ChargePoint'). Leave empty to find all nearby stations.",
+            "type": "string"
+          },
+          "position": {
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Center position as [longitude, latitude] for EV station search (GeoJSON convention). Required for location-based results. Example: [4.89707, 52.377956] for Amsterdam."
+          },
+          "radius": {
+            "description": "Search radius in meters. Without it, results are biased toward position with no distance limit. Examples: 1000 (walking), 5000 (local), 20000 (wide area).",
+            "type": "number",
+            "minimum": 1
+          },
+          "connectorTypes": {
+            "description": "Filter by EV connector types: 'IEC62196Type2CableAttached' is Type 2/Mennekes, 'IEC62196Type2CCS' CCS2, 'IEC62196Type1CCS' CCS1, 'IEC62196Type1' Type 1/J1772, 'StandardHouseholdCountrySpecific' a domestic plug.",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "StandardHouseholdCountrySpecific",
+                "IEC62196Type1",
+                "IEC62196Type1CCS",
+                "IEC62196Type2CableAttached",
+                "IEC62196Type2Outlet",
+                "IEC62196Type2CCS",
+                "IEC62196Type3",
+                "Chademo",
+                "GBT20234Part2",
+                "GBT20234Part3",
+                "IEC60309AC3PhaseRed",
+                "IEC60309AC1PhaseBlue",
+                "IEC60309DCWhite",
+                "Tesla"
+              ]
+            }
+          },
+          "minPowerKW": {
+            "description": "Minimum charging power in kW. Examples: 7 (slow AC), 22 (fast AC), 50 (DC fast), 150 (ultra-fast DC).",
+            "type": "number"
+          },
+          "limit": {
+            "description": "Maximum number of results (1-100). Default: 10.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "language": {
+            "description": "Language for results (IETF tag). Examples: 'en-US', 'de-DE', 'fr-FR'.",
+            "type": "string"
+          },
+          "countries": {
+            "description": "Limit results to countries (ISO alpha-2 codes). Example: ['US'], ['DE', 'FR'].",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cursor": {
+            "description": "The next page of results: the nextCursor of the previous response, with the same other parameters.",
+            "type": "string"
+          },
+          "show_ui": {
+            "default": false,
+            "description": "Request the interactive map widget. Only hosts that support MCP Apps render it. It adds no coordinates to the text response. Default: false",
+            "type": "boolean"
+          },
+          "response_detail": {
+            "default": "compact",
+            "description": "Response detail level. 'compact' (default): essential fields and point coordinates, saves tokens. 'full': the raw API response with every field, lossless and much larger.",
+            "type": "string",
+            "enum": [
+              "compact",
+              "full"
+            ]
+          }
+        },
+        "required": [
+          "position"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "TomTom EV Charging Search",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui/resourceUri": "ui://tomtom-map/places-and-routes/app.html",
+        "ui": {
+          "resourceUri": "ui://tomtom-map/places-and-routes/app.html"
+        }
+      }
+    },
+    {
+      "name": "tomtom-search-along-route",
+      "title": "TomTom Search Along Route",
+      "description": "Find points of interest (restaurants, gas stations, hotels, etc.) along a route corridor. Calculates the route between origin and destination, then searches for POIs within a configurable distance from the route. The route line is omitted unless response_detail is 'geometry'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Route starting point as [longitude, latitude] (GeoJSON convention). Use precise coordinates from geocoding. Example: [4.89707, 52.377956]."
+          },
+          "destination": {
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Route ending point as [longitude, latitude] (GeoJSON convention). Use precise coordinates from geocoding. Example: [13.404954, 52.520008]."
+          },
+          "query": {
+            "type": "string",
+            "description": "What to search for along the route. Examples: 'gas station', 'restaurant', 'coffee', 'hotel', 'EV charging'."
+          },
+          "corridorWidth": {
+            "description": "Search corridor width in meters from the route centerline. Default: 5000 (5km). Smaller values = closer to route.",
+            "type": "number"
+          },
+          "limit": {
+            "description": "Maximum number of POI results (1-100). Default: 10.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "poiCategories": {
+            "description": "Filter POI results by UPPER_SNAKE_CASE text category codes (e.g. 'RESTAURANT', 'PARKING_GARAGE'), NOT numeric IDs. IMPORTANT: Never guess codes — always call tomtom-poi-categories first with the user's intent as keywords to discover valid codes.",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "language": {
+            "description": "Language for results (IETF tag). Examples: 'en-US', 'de-DE'.",
+            "type": "string"
+          },
+          "routeType": {
+            "description": "Route optimization for the base route: 'fast', 'short', 'efficient' or 'thrilling'. Default: 'fast'.",
+            "type": "string",
+            "enum": [
+              "fast",
+              "short",
+              "efficient",
+              "thrilling"
+            ]
+          },
+          "show_ui": {
+            "default": false,
+            "description": "Request the interactive map widget. Only hosts that support MCP Apps render it. It adds no coordinates to the text response. Default: false",
+            "type": "boolean"
+          },
+          "response_detail": {
+            "default": "compact",
+            "description": "Response detail level. 'compact' (default): essential fields and point coordinates, no geometry. 'geometry': compact plus a 'geometry' key holding a GeoJSON FeatureCollection ([lon, lat], at most 1,000 vertices per feature); use this to get coordinates to draw or process. 'full': the raw API response, lossless and many times larger.",
+            "type": "string",
+            "enum": [
+              "compact",
+              "geometry",
+              "full"
+            ]
+          }
+        },
+        "required": [
+          "origin",
+          "destination",
+          "query"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "TomTom Search Along Route",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui/resourceUri": "ui://tomtom-map/places-and-routes/app.html",
+        "ui": {
+          "resourceUri": "ui://tomtom-map/places-and-routes/app.html"
+        }
+      }
+    },
+    {
+      "name": "tomtom-routing",
+      "title": "TomTom Routing",
+      "description": "Calculate optimal routes through an ordered list of locations [origin, ...stops, destination]. The primary tool for directions, routes, travel time, or distance between places — whether a simple A-to-B or a multi-stop itinerary (e.g. 'route from Amsterdam to Berlin', 'drive from A to B via C and D'). Returns distance, travel time and traffic delay, with a summary per leg. Turn-by-turn instructions are not available. Route polylines are omitted unless response_detail is 'geometry'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "locations": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "minItems": 2,
+              "maxItems": 2,
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "Position as [longitude, latitude] (GeoJSON convention, lng first). Example: [4.89707, 52.377956] for Amsterdam, [13.404954, 52.520008] for Berlin."
+            },
+            "description": "Ordered list of coordinates [origin, ...intermediateStops, destination]. Minimum 2 (origin + destination); add intermediate positions for multi-stop routes. Use geocoding for accurate coordinates."
+          },
+          "show_ui": {
+            "default": false,
+            "description": "Request the interactive map widget. Only hosts that support MCP Apps render it. It adds no coordinates to the text response. Default: false",
+            "type": "boolean"
+          },
+          "response_detail": {
+            "default": "compact",
+            "description": "Response detail level. 'compact' (default): essential fields and point coordinates, no geometry. 'geometry': compact plus a 'geometry' key holding a GeoJSON FeatureCollection ([lon, lat], at most 1,000 vertices per feature); use this to get coordinates to draw or process. 'full': the raw API response, lossless and many times larger.",
+            "type": "string",
+            "enum": [
+              "compact",
+              "geometry",
+              "full"
+            ]
+          },
+          "routeType": {
+            "description": "Route optimization: 'fast' (time-optimized), 'short' (distance-optimized), 'efficient' (fuel-efficient), 'thrilling' (scenic). Default: 'fast'.",
+            "type": "string",
+            "enum": [
+              "fast",
+              "short",
+              "efficient",
+              "thrilling"
+            ]
+          },
+          "travelMode": {
+            "description": "Transportation mode. Default: 'car'.",
+            "type": "string",
+            "enum": [
+              "car"
+            ]
+          },
+          "traffic": {
+            "description": "Traffic consideration: 'live' (real-time + historical), 'historical' (historical only).",
+            "type": "string",
+            "enum": [
+              "live",
+              "historical"
+            ]
+          },
+          "avoid": {
+            "description": "Route features to avoid. May increase travel time.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "tollRoads",
+                "motorways",
+                "ferries",
+                "unpavedRoads",
+                "carpools",
+                "alreadyUsedRoads",
+                "borderCrossings",
+                "tunnels",
+                "carTrains",
+                "lowEmissionZones"
+              ]
+            }
+          },
+          "departAt": {
+            "description": "Departure time in ISO format (e.g., '2025-06-24T14:30:00Z'). Cannot be used with arriveAt.",
+            "type": "string"
+          },
+          "arriveAt": {
+            "description": "Arrival time in ISO format (e.g., '2025-06-24T17:00:00Z'). Cannot be used with departAt.",
+            "type": "string"
+          },
+          "maxAlternatives": {
+            "description": "Number of alternative routes (0-5). More alternatives = more options but larger response.",
+            "type": "number"
+          },
+          "vehicleMaxSpeed": {
+            "description": "Maximum vehicle speed in km/h for commercial routing.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "vehicleWeight": {
+            "description": "Vehicle weight in kg.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "sectionType": {
+            "description": "Keep only these section types in the route, besides leg. Default: all types the route has. Compact responses drop the map-rendering types (urban, tunnel, motorway, lowEmissionZone, pedestrian, speedLimit, roadShields, vehicleRestricted); they appear only with response_detail 'full'.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "carpool",
+                "carTrain",
+                "country",
+                "ferry",
+                "importantRoadStretch",
+                "lowEmissionZone",
+                "motorway",
+                "pedestrian",
+                "roadShields",
+                "speedLimit",
+                "toll",
+                "tollRoad",
+                "tollVignette",
+                "traffic",
+                "tunnel",
+                "unpaved",
+                "urban",
+                "vehicleRestricted"
+              ]
+            }
+          },
+          "vehicleHeading": {
+            "description": "Heading of the vehicle at the origin, in degrees clockwise from north (0-359), for a route that starts in the direction of travel.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 359
+          }
+        },
+        "required": [
+          "locations"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "TomTom Routing",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui/resourceUri": "ui://tomtom-map/places-and-routes/app.html",
+        "ui": {
+          "resourceUri": "ui://tomtom-map/places-and-routes/app.html"
+        }
+      }
+    },
+    {
+      "name": "tomtom-traffic",
+      "title": "TomTom Traffic",
+      "description": "Find traffic incidents in an area. The primary tool for questions about traffic, accidents, road closures, congestion, or dangerous road conditions. Returns severity, description, delay and affected roads for each incident. Incident locations are omitted unless response_detail is 'geometry'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "show_ui": {
+            "default": false,
+            "description": "Request the interactive map widget. Only hosts that support MCP Apps render it. It adds no coordinates to the text response. Default: false",
+            "type": "boolean"
+          },
+          "response_detail": {
+            "default": "compact",
+            "description": "Response detail level. 'compact' (default): essential fields and point coordinates, no geometry. 'geometry': compact plus a 'geometry' key holding a GeoJSON FeatureCollection ([lon, lat], at most 1,000 vertices per feature); use this to get coordinates to draw or process. 'full': the raw API response, lossless and many times larger.",
+            "type": "string",
+            "enum": [
+              "compact",
+              "geometry",
+              "full"
+            ]
+          },
+          "bbox": {
+            "minItems": 4,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Bounding box as [minLon, minLat, maxLon, maxLat] (GeoJSON convention). Example: [-74.02, 40.70, -73.96, 40.80] for lower Manhattan. Use smaller areas for better results."
+          },
+          "language": {
+            "description": "Language for incident descriptions: 'en-GB', 'de-DE', 'fr-FR', 'es-ES'. Default: 'en-GB'.",
+            "type": "string"
+          },
+          "categoryFilter": {
+            "description": "Incident categories to return. Default: all categories.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "accident",
+                "broken-down-vehicle",
+                "danger",
+                "flooding",
+                "fog",
+                "frost",
+                "jam",
+                "lane-closed",
+                "other",
+                "rain",
+                "road-closed",
+                "roadworks",
+                "wind"
+              ]
+            }
+          },
+          "timeValidityFilter": {
+            "description": "Which incidents to return by time: 'present' (happening now), 'future' (planned, e.g. road works). Default: ['present'].",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "present",
+                "future"
+              ]
+            }
+          },
+          "maxResults": {
+            "description": "Maximum number of incidents to return (1-1000). Default: 100. When more incidents match, the most severe are returned and the response includes an incidentSummary with full totals.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "bbox"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "TomTom Traffic",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui/resourceUri": "ui://tomtom-traffic/incidents/app.html",
+        "ui": {
+          "resourceUri": "ui://tomtom-traffic/incidents/app.html"
+        }
+      }
+    },
+    {
+      "name": "tomtom-dynamic-map",
+      "title": "TomTom Dynamic Map",
+      "description": "Render an interactive map with markers, drawn lines, polygons, and area overlays. The map is drawn by the MCP app, so the visual requires a client that supports MCP apps. The caller gets back only a summary (the view, marker positions, route distance and time), never route lines or area outlines; tools whose response_detail offers 'geometry' return those as GeoJSON. Intended for map visualization: showing locations on a map, highlighting areas, or combining multiple visual elements in one view. Not intended for route calculations (tomtom-routing), traffic incidents (tomtom-traffic), or large-dataset visualization like heatmaps/clusters/choropleth (tomtom-data-viz). The optional routePlans parameter can calculate and draw routes on the map; it is meant for routes combined with other map elements (markers, polygons) in a single view.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "center": {
+            "description": "Map center coordinates. With 'zoom' it sets the view exactly; alone, the map centers here and zooms to fit the content. Ignored when 'bbox' is given. EXAMPLE: {lat: 52.3676, lon: 4.9041} for Amsterdam Central.",
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "description": "Latitude coordinate (-90 to +90). Use precise coordinates from geocoding for best results. EXAMPLE: 52.3676 for Amsterdam Central Station."
+              },
+              "lon": {
+                "type": "number",
+                "description": "Longitude coordinate (-180 to +180). Use precise coordinates from geocoding for best results. EXAMPLE: 4.9041 for Amsterdam Central Station."
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ]
+          },
+          "bbox": {
+            "description": "Bounding box in format [west, south, east, north] (min longitude, min latitude, max longitude, max latitude). Alternative to center+zoom. Use this parameter to ensure all map elements are fully visible. EXAMPLE: [4.87, 52.355, 4.915, 52.385] for central Amsterdam area.",
+            "minItems": 4,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "zoom": {
+            "description": "Zoom level (0-22). EXAMPLES: 3 (continent), 6 (country), 10 (city), 15 (neighborhood), 18 (street), 20-22 (building detail). Without it the zoom fits the content (or the bbox). NOTE: Zoom levels 20+ are only useful for very small geographic areas.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 22
+          },
+          "width": {
+            "description": "Map viewport width in pixels (100-2048), used to fit the initial framing. DEFAULT: 600. EXAMPLE: 800 for standard display, 1200 for a wider view.",
+            "type": "number",
+            "minimum": 100,
+            "maximum": 2048
+          },
+          "height": {
+            "description": "Map viewport height in pixels (100-2048), used to fit the initial framing. DEFAULT: 400. EXAMPLE: 600 for standard display, 900 for a taller view.",
+            "type": "number",
+            "minimum": 100,
+            "maximum": 2048
+          },
+          "markers": {
+            "description": "Array of markers to display on the map. Each marker can have custom color, label, and priority. EXAMPLE: [{lat: 52.3676, lon: 4.9041, color: '#FF4444', label: 'Amsterdam Central', priority: 'high'}].",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "number",
+                  "description": "Marker latitude coordinate. EXAMPLE: 52.3676 for Amsterdam Central Station."
+                },
+                "lon": {
+                  "type": "number",
+                  "description": "Marker longitude coordinate. EXAMPLE: 4.9041 for Amsterdam Central Station."
+                },
+                "label": {
+                  "description": "Optional label text for the marker. EXAMPLE: 'Amsterdam Central' or 'My Location'.",
+                  "type": "string"
+                },
+                "color": {
+                  "description": "Optional color override for category dot markers (hex format). Only applies when 'category' is set — if omitted, color is auto-assigned per category. Ignored for location markers (no category), which always use the blue map pin. EXAMPLE: '#FF0000'.",
+                  "type": "string"
+                },
+                "priority": {
+                  "description": "Label display priority for crowded areas. Controls which labels are shown when space is limited:\n• 'critical' - Always visible (landmarks, primary POIs)\n• 'high' - High priority (important businesses, key locations)\n• 'normal' - Standard priority (regular POIs) [DEFAULT]\n• 'low' - Lower priority (supplementary info, may be hidden in dense areas)\nHigher priority labels are displayed first when showLabels=true. Use 'critical' for must-see locations like 'Times Square' or main destinations. EXAMPLE: Use 'critical' for your main destination and 'normal' for secondary points.",
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "normal",
+                    "high",
+                    "critical"
+                  ]
+                },
+                "category": {
+                  "description": "Category of the marker (for POIs only). Markers with a category are rendered as colored dots; markers without a category are rendered as blue map pins. Do NOT set category for locations/addresses/landmarks/destinations — just omit it and they will automatically get the blue pin marker. All markers with the same category get the same dot color automatically. Also displayed in the popup. EXAMPLE: 'Restaurant', 'Hotel', 'Hospital', 'Gas Station', 'Park'.",
+                  "type": "string"
+                },
+                "description": {
+                  "description": "Brief description shown in the popup below the title. EXAMPLE: 'Italian fine dining with rooftop terrace' or 'Open 24/7'.",
+                  "type": "string"
+                },
+                "address": {
+                  "description": "Address text shown in the popup. EXAMPLE: '123 Main Street, Amsterdam, Netherlands'.",
+                  "type": "string"
+                },
+                "tags": {
+                  "description": "Tags displayed as badges in the popup for quick categorization. EXAMPLE: ['Italian', 'Fine Dining', '$$'] or ['EV Charging', 'Free Parking'].",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "lat",
+                "lon"
+              ]
+            }
+          },
+          "routes": {
+            "description": "Draw straight lines between coordinates — for visualizing custom paths, connections, or external data (e.g. flight paths, supply chains, hiking trails). These are NOT road-following routes and have no distance/time info. For actual driving or walking routes that follow roads, use 'routePlans' instead. EXAMPLE: [{points: [{lat: 52.3676, lon: 4.9041}, {lat: 52.36, lon: 4.8852}], color: '#0000FF', name: 'Flight Path'}].",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "points": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number",
+                        "description": "Latitude coordinate (-90 to +90). Use precise coordinates from geocoding for best results. EXAMPLE: 52.3676 for Amsterdam Central Station."
+                      },
+                      "lon": {
+                        "type": "number",
+                        "description": "Longitude coordinate (-180 to +180). Use precise coordinates from geocoding for best results. EXAMPLE: 4.9041 for Amsterdam Central Station."
+                      },
+                      "label": {
+                        "description": "Optional custom label for this location. If not provided, defaults will be used (e.g., 'Start', 'End', 'Waypoint 1'). EXAMPLE: 'Amsterdam Central' or 'Coffee Stop'.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lon"
+                    ]
+                  },
+                  "description": "Array of route points in various coordinate formats. EXAMPLE: For a simple route from Amsterdam Central to Rijksmuseum: [{lat: 52.3676, lon: 4.9041, label: 'Start'}, {lat: 52.36, lon: 4.8852, label: 'End'}]"
+                },
+                "name": {
+                  "description": "Optional route name that appears when showLabels=true. EXAMPLE: 'Walking Tour' or 'Scenic Drive'.",
+                  "type": "string"
+                },
+                "color": {
+                  "description": "Route color in hex format (e.g., '#0066cc'). DEFAULT: '#007cbf'. EXAMPLE: '#FF0000' for red route, '#00FF00' for green route.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "points"
+              ]
+            }
+          },
+          "polygons": {
+            "description": "Array of polygons and circles to display on the map. Supports both custom polygon shapes (with coordinate arrays) and circular areas (with center point and radius). Each shape can have custom styling and labels. EXAMPLE for polygon: [{type: 'polygon', coordinates: [[4.9041, 52.3676], [4.8979, 52.3745], [4.8852, 52.36], [4.9041, 52.3676]], fillColor: 'rgba(255,0,0,0.3)', label: 'Tourist Area'}]. EXAMPLE for circle: [{type: 'circle', center: {lat: 52.3676, lon: 4.9041}, radius: 1000, fillColor: 'rgba(0,0,255,0.2)', label: '1km Radius'}].",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "description": "Shape type: 'polygon' for custom shapes, 'circle' for circular areas. DEFAULT: 'polygon'. EXAMPLE: For a triangle around Amsterdam, use type: 'polygon' with coordinates: [[4.9041, 52.3676], [4.8979, 52.3745], [4.8852, 52.36], [4.9041, 52.3676]].",
+                  "type": "string",
+                  "enum": [
+                    "polygon",
+                    "circle"
+                  ]
+                },
+                "coordinates": {
+                  "description": "Array of coordinate pairs in [longitude, latitude] format (NOTE: longitude first, latitude second) forming the polygon boundary. Required for type='polygon'. Minimum 3 points required. To create a closed polygon, the first and last coordinates must be identical. EXAMPLE: [[4.9041, 52.3676], [4.8979, 52.3745], [4.8852, 52.36], [4.9041, 52.3676]] creates a triangle with the last point closing the shape.",
+                  "minItems": 3,
+                  "type": "array",
+                  "items": {
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "center": {
+                  "description": "Center point for circles. Required for type='circle'. EXAMPLE: {lat: 52.3676, lon: 4.9041} for Amsterdam Central.",
+                  "type": "object",
+                  "properties": {
+                    "lat": {
+                      "type": "number",
+                      "description": "Circle center latitude. EXAMPLE: 52.3676 for Amsterdam Central."
+                    },
+                    "lon": {
+                      "type": "number",
+                      "description": "Circle center longitude. EXAMPLE: 4.9041 for Amsterdam Central."
+                    }
+                  },
+                  "required": [
+                    "lat",
+                    "lon"
+                  ]
+                },
+                "radius": {
+                  "description": "Circle radius in meters. Required for type='circle'. Examples: 500 (small area), 2000 (neighborhood), 5000 (district). EXAMPLE: 1000 for a 1km radius around a point.",
+                  "type": "number",
+                  "minimum": 1
+                },
+                "label": {
+                  "description": "Optional text label to display in the shape center. EXAMPLE: 'Tourist Area' or '5min Walk Distance'.",
+                  "type": "string"
+                },
+                "fillColor": {
+                  "description": "Fill color in CSS format. DEFAULT: 'rgba(0,123,255,0.3)' (transparent blue). EXAMPLE: 'rgba(255,0,0,0.3)' for transparent red, '#00FF00' for solid green. Lower alpha values (0.1-0.3) work best for large areas to avoid obscuring map details.",
+                  "type": "string"
+                },
+                "strokeColor": {
+                  "description": "Border color in CSS format. DEFAULT: '#007bff'. EXAMPLE: '#FF0000' for red border, 'blue' for blue border.",
+                  "type": "string"
+                },
+                "strokeWidth": {
+                  "description": "Border width in pixels (0-10). DEFAULT: 2. EXAMPLE: 0 for no border, 5 for thick border.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10
+                },
+                "name": {
+                  "description": "Optional polygon name for identification (not displayed on map). EXAMPLE: 'serviceArea' or 'district5'.",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "routePlans": {
+            "description": "Array of route calculations to draw on the map. Each entry is an independent origin→destination trip calculated via TomTom Routing API. NOTE: For standalone route queries (directions, travel time, distance), prefer the tomtom-routing tool instead. Use routePlans here only when you need to visualize calculated routes alongside other map elements (markers, polygons) in a single map. Each plan can have its own routeType, travelMode, and color. EXAMPLE: [{origin: {lat: 52.37, lon: 4.89}, destination: {lat: 52.36, lon: 4.89}, label: 'Morning Commute'}, {origin: {lat: 48.86, lon: 2.35}, destination: {lat: 48.85, lon: 2.29}, label: 'Paris Tour'}].",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "origin": {
+                  "type": "object",
+                  "properties": {
+                    "lat": {
+                      "type": "number",
+                      "description": "Latitude coordinate (-90 to +90). Use precise coordinates from geocoding for best results. EXAMPLE: 52.3676 for Amsterdam Central Station."
+                    },
+                    "lon": {
+                      "type": "number",
+                      "description": "Longitude coordinate (-180 to +180). Use precise coordinates from geocoding for best results. EXAMPLE: 4.9041 for Amsterdam Central Station."
+                    },
+                    "label": {
+                      "description": "Optional custom label for the starting point. If not provided, defaults to 'Start'. EXAMPLE: 'Home' or 'Office'.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "lat",
+                    "lon"
+                  ],
+                  "description": "Starting point for this route plan. EXAMPLE: {lat: 52.3676, lon: 4.9041, label: 'Amsterdam Central'}."
+                },
+                "destination": {
+                  "type": "object",
+                  "properties": {
+                    "lat": {
+                      "type": "number",
+                      "description": "Latitude coordinate (-90 to +90). Use precise coordinates from geocoding for best results. EXAMPLE: 52.3676 for Amsterdam Central Station."
+                    },
+                    "lon": {
+                      "type": "number",
+                      "description": "Longitude coordinate (-180 to +180). Use precise coordinates from geocoding for best results. EXAMPLE: 4.9041 for Amsterdam Central Station."
+                    },
+                    "label": {
+                      "description": "Optional custom label for the end point. If not provided, defaults to 'End'. EXAMPLE: 'Restaurant' or 'Museum'.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "lat",
+                    "lon"
+                  ],
+                  "description": "End point for this route plan. EXAMPLE: {lat: 52.36, lon: 4.8852, label: 'Rijksmuseum'}."
+                },
+                "waypoints": {
+                  "description": "Optional intermediate stops for this route. EXAMPLE: [{lat: 52.3745, lon: 4.8979, label: 'Anne Frank House'}].",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number",
+                        "description": "Latitude coordinate (-90 to +90). Use precise coordinates from geocoding for best results. EXAMPLE: 52.3676 for Amsterdam Central Station."
+                      },
+                      "lon": {
+                        "type": "number",
+                        "description": "Longitude coordinate (-180 to +180). Use precise coordinates from geocoding for best results. EXAMPLE: 4.9041 for Amsterdam Central Station."
+                      },
+                      "label": {
+                        "description": "Optional custom label for this location. If not provided, defaults will be used (e.g., 'Start', 'End', 'Waypoint 1'). EXAMPLE: 'Amsterdam Central' or 'Coffee Stop'.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lon"
+                    ]
+                  }
+                },
+                "label": {
+                  "description": "Display name for this route (shown in popups and labels). EXAMPLE: 'Morning Commute' or 'Scenic Route'.",
+                  "type": "string"
+                },
+                "routeType": {
+                  "description": "Route calculation strategy: 'fast' (time-optimized), 'short' (distance-optimized), 'efficient' (fuel-efficient), 'thrilling' (scenic). DEFAULT: 'fast'.",
+                  "type": "string",
+                  "enum": [
+                    "fast",
+                    "short",
+                    "efficient",
+                    "thrilling"
+                  ]
+                },
+                "travelMode": {
+                  "description": "Mode of transport. DEFAULT: 'car'. Only 'car' is supported.",
+                  "type": "string",
+                  "enum": [
+                    "car"
+                  ]
+                },
+                "avoid": {
+                  "description": "Road types to avoid. EXAMPLE: ['tollRoads', 'motorways'].",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "tollRoads",
+                      "motorways",
+                      "ferries",
+                      "unpavedRoads",
+                      "carpools",
+                      "alreadyUsedRoads",
+                      "borderCrossings",
+                      "tunnels",
+                      "carTrains",
+                      "lowEmissionZones"
+                    ]
+                  }
+                },
+                "traffic": {
+                  "description": "Whether to include live traffic data. DEFAULT: false.",
+                  "type": "boolean"
+                },
+                "color": {
+                  "description": "Hex color override for this route line. If omitted, a distinct color is auto-assigned. EXAMPLE: '#FF0000' for red.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "destination"
+              ]
+            }
+          },
+          "showLabels": {
+            "description": "Whether to show text labels on markers, routes, and polygons. DEFAULT: false. EXAMPLE: true to display all labels.",
+            "type": "boolean"
+          },
+          "show_ui": {
+            "default": true,
+            "description": "Render the map in the interactive MCP app (zoom, pan, click). The map is drawn by the app, so leaving this on is what makes the tool produce anything visual. Set to false only when the caller just wants the request acknowledged without a map. DEFAULT: true.",
+            "type": "boolean"
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "TomTom Dynamic Map",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui/resourceUri": "ui://tomtom-map/dynamic-map/app.html",
+        "ui": {
+          "resourceUri": "ui://tomtom-map/dynamic-map/app.html"
+        }
+      }
+    },
+    {
+      "name": "tomtom-data-viz",
+      "title": "TomTom Data Visualization",
+      "description": "Visualize custom GeoJSON data on a TomTom basemap. The map is drawn by the MCP app, so the visual requires a client that supports MCP apps; the caller gets back only a summary. Intended for large datasets, heatmaps, cluster maps, choropleth maps, or GeoJSON data (from a URL or inline) rendered on a map. Supports markers, heatmaps, clusters, lines, polygon fills, and choropleth maps. Provide data via HTTPS URL or inline GeoJSON. Multiple layers can be overlaid in a single call. Point features are automatically enriched with TomTom address data when clicked (reverse geocode). Placing a few specific markers, routes, or polygons is handled by tomtom-dynamic-map; route calculations (directions, travel time) are handled by tomtom-routing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "data_url": {
+            "description": "HTTPS URL to fetch GeoJSON data from (server-side). Supports FeatureCollection or single Feature. Max 50MB, 30s timeout. Mutually exclusive with 'geojson'. Preferred for large datasets. Example: 'https://example.com/data.geojson'.",
+            "type": "string",
+            "format": "uri"
+          },
+          "geojson": {
+            "description": "Inline GeoJSON string. Must be a valid FeatureCollection or Feature object. Max 10MB. Mutually exclusive with 'data_url'. For larger datasets, host the file and use 'data_url' instead.",
+            "type": "string"
+          },
+          "layers": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "markers",
+                    "heatmap",
+                    "clusters",
+                    "line",
+                    "fill",
+                    "choropleth"
+                  ],
+                  "description": "Visualization type. 'markers': circle markers for Point data. 'heatmap': density heatmap for Point data. 'clusters': clustered markers that aggregate nearby points. 'line': rendered lines for LineString/MultiLineString data. 'fill': solid polygon fills for Polygon/MultiPolygon data. 'choropleth': data-driven colored polygons — requires color_property."
+                },
+                "color_property": {
+                  "description": "Property name for data-driven coloring. The property value determines the color of each feature. Required for 'choropleth'. Optional for 'markers', 'line', 'fill'. Example: 'population', 'temperature', 'category'.",
+                  "type": "string"
+                },
+                "color_scale": {
+                  "description": "Two-color gradient for data-driven styling: [min_color, max_color]. Colors as hex strings. Example: ['#2196F3', '#F44336'] for blue-to-red. Defaults to ['#2196F3', '#F44336'] if color_property is set.",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "size_property": {
+                  "description": "Property name for data-driven sizing. Applies to 'markers' (circle radius) and 'line' (line width). Example: 'magnitude', 'count'.",
+                  "type": "string"
+                },
+                "label_property": {
+                  "description": "Property name used as the popup title when a feature is clicked. Example: 'name', 'title', 'id'.",
+                  "type": "string"
+                },
+                "popup_fields": {
+                  "description": "Property names to display in the click popup. Example: ['name', 'address', 'phone']. If omitted, all properties are shown.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "cluster_radius": {
+                  "description": "Cluster radius in pixels for 'clusters' type. Default: 50.",
+                  "type": "number"
+                },
+                "heatmap_weight": {
+                  "description": "Property name for heatmap weight. Higher values create hotter spots. Example: 'intensity', 'count'. If omitted, all points are weighted equally.",
+                  "type": "string"
+                },
+                "heatmap_intensity": {
+                  "description": "Heatmap intensity multiplier. Default: 1. Increase for sparser data.",
+                  "type": "number"
+                },
+                "line_width": {
+                  "description": "Line width in pixels for 'line' type. Default: 2.",
+                  "type": "number"
+                },
+                "fill_opacity": {
+                  "description": "Fill opacity for 'fill' and 'choropleth' types. 0 = transparent, 1 = opaque. Default: 0.7.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "filter_property": {
+                  "description": "Property name to filter features for this layer. Use with filter_values to split a single dataset across multiple layers. Example: 'type'.",
+                  "type": "string"
+                },
+                "filter_values": {
+                  "description": "Values of filter_property to include in this layer. Example: ['restaurant', 'cafe'] to show only those types.",
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "description": "Array of layer configurations (max 10). Each layer defines how to visualize the data. Multiple layers can overlay different visualization types on the same data. Example: [{ type: 'heatmap' }, { type: 'markers', label_property: 'name' }]."
+          },
+          "title": {
+            "description": "Display title shown as an overlay on the map. Example: 'Store Locations'.",
+            "type": "string"
+          },
+          "show_ui": {
+            "default": true,
+            "description": "Render the data on the interactive MCP app map. The visualization is the tool's only output; set to false only to validate the data without a map. Default: true.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "layers"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "TomTom Data Visualization",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      },
+      "_meta": {
+        "ui/resourceUri": "ui://tomtom-data-viz/byod/app.html",
+        "ui": {
+          "resourceUri": "ui://tomtom-data-viz/byod/app.html"
+        }
+      }
+    }
+  ]
+}

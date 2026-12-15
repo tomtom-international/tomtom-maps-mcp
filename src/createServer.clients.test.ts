@@ -36,7 +36,8 @@ import {
 } from "./appListings";
 import { APP_DATA_META_KEY } from "./constants";
 import { createServer, SERVER_INSTRUCTIONS } from "./createServer";
-import { APPS_CLIENT, connectInMemory } from "./inMemoryClient";
+import { APPS_CLIENT } from "./clientApps";
+import { connectInMemory } from "./inMemoryClient";
 import { APP_CSP } from "./tools/shared/app-csp";
 import { trimSearchResponse } from "./tools/shared/response-trimmer";
 import { logger } from "./utils/logger";

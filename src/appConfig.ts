@@ -38,6 +38,7 @@ export interface AppConfig {
   mcpTransportMode: string | undefined;
   mcpApps: string | undefined;
   testAuthorizeClientEnabled: boolean;
+  toolListOverride: string | undefined;
 }
 
 export function getAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -129,6 +130,12 @@ export function getAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
      * off unless the env var is exactly "true".
      */
     testAuthorizeClientEnabled: env.TEST_AUTHORIZE_CLIENT_ENABLED === "true",
+
+    /**
+     * Path to a saved tools/list result the server lists instead of its own tools, to act as a
+     * client that holds an old tool list. Local servers only; see tools/toolListOverride.ts.
+     */
+    toolListOverride: env.TOOL_LIST_OVERRIDE || undefined,
   };
 }
 

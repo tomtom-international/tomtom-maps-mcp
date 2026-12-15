@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
-import { getUiCapability, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+import {
+  EXTENSION_ID,
+  getUiCapability,
+  RESOURCE_MIME_TYPE,
+} from "@modelcontextprotocol/ext-apps/server";
+import type { ClientOptions } from "@modelcontextprotocol/sdk/client/index.js";
 import type {
   CallToolResult,
   ClientCapabilities,
@@ -30,6 +35,11 @@ import { isRecord } from "./utils/record";
 export type WithoutApps = () => void;
 
 export const CLIENT_APPS = ["apps", "text-only", "unknown"] as const;
+
+/** A client that advertises the extension for app HTML, so it gets the MCP Apps parts. */
+export const APPS_CLIENT: ClientOptions = {
+  capabilities: { extensions: { [EXTENSION_ID]: { mimeTypes: [RESOURCE_MIME_TYPE] } } },
+};
 
 /**
  * Whether a client gets the MCP Apps parts: "apps" if it advertises the
