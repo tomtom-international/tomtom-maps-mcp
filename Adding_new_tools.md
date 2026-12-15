@@ -261,9 +261,20 @@ send leaves the schema, recorded under **BREAKING** in the CHANGELOG.
 
 ---
 
-## Renaming or removing a tool
+## Replacing a tool
 
-A tool's name stays answered after the tool is gone ([ADR 0010](docs/adr/0010-retired-tool-names-answer.md)):
+A tool that a new tool replaces keeps running until a major release ([ADR 0013](docs/adr/0013-replaced-tools-are-deprecated-first.md)):
+
+1. **Deprecate it.** Give its registry row `deprecated: { replacedBy: [<the new tools>] }`, and start its description with `deprecationNotice` of the same tools. `tool-registry.test.ts` checks both.
+2. **Hide it**, now or in a later release, with `hidden: true` in the same field: `tools/list` leaves it out, and a call that names it still runs it.
+3. **Keep its contract.** Its inputs, result and `CONTRACT_CHANGES` entry stay as they are. Code that the new tool changes is copied into the `deprecated/` folders first.
+4. **Changelog:** a **Deprecated** entry naming the tools to use instead.
+
+Retire it in a major release, as below.
+
+## Retiring or removing a tool
+
+A tool's name stays answered after the tool is gone ([ADR 0010](docs/adr/0010-retired-tool-names-answer.md)). Retire a deprecated tool, or remove one that can no longer run, such as a tool whose API is gone:
 
 1. **Retire the name.** Add an entry to `RETIRED_TOOLS` in `src/tools/retiredTools.ts` with `lastRelease`, `replacedBy` and the `message` the caller reads ([CODING_GUIDELINES.md](CODING_GUIDELINES.md) § 7). A rename gets an entry for the old name.
 2. **Drop its contract.** Delete the name from `CONTRACT_CHANGES` if it is there ([ADR 0011](docs/adr/0011-previous-contract-answers.md)). The retired-tool error answers the name, so the previous contract has no call of its own.
@@ -306,6 +317,6 @@ until the `tomtom-mcp-review` skill has posted a review.
 * [ ] `examplePrompts` present
 * [ ] `PLACES_AND_ROUTES_APP` reused where it can draw the result; a new app wired via `app` **and** built, or omitted entirely (no orphan directory)
 * [ ] `toolInputsMapped.test.ts` and `toolInputsReachApi.test.ts` cover the new inputs; `toolBaselines.ts` and `appListings.ts` list the tool
-* [ ] Its name added to `src/tools/toolNames.json`; a renamed or removed tool's old name in `RETIRED_TOOLS`
+* [ ] Its name added to `src/tools/toolNames.json`; a tool it replaces deprecated, not retired; a retired tool's name in `RETIRED_TOOLS`
 * [ ] README, architecture doc, `manifest-binary.json` and CHANGELOG updated
 * [ ] Docs portal sibling PR opened, or `no page affected` in the PR description

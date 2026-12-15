@@ -190,6 +190,28 @@ export function checkLocateResponse(data, { located, boundary } = {}) {
 /** A retired tool and a tool its error must name instead (ADR 0010). */
 export const RETIRED_TOOL_CASE = { name: "tomtom-static-map", replacement: "tomtom-dynamic-map" };
 
+/** A deprecated tool tools/list leaves out, with arguments it answers with results. */
+export const HIDDEN_TOOL_CASE = { name: "tomtom-geocode", arguments: { query: "Amsterdam" } };
+
+/**
+ * Check the answer to a call to a hidden tool, which runs although tools/list leaves it out.
+ * @param {boolean} isError - Whether the result was a tool error
+ * @param {string} [text] - The result's text
+ * @param {string[]} listed - The names tools/list gave
+ * @returns {string|null} What is wrong, or null if the tool is unlisted and answered with results
+ */
+export function checkHiddenToolResult(isError, text, listed) {
+  const { name } = HIDDEN_TOOL_CASE;
+  if (listed.includes(name)) return `${name} is in tools/list`;
+  if (isError) return `${name} answered with an error: ${String(text).slice(0, 100)}`;
+  try {
+    JSON.parse(text ?? "");
+  } catch {
+    return `${name} answered with no JSON: ${String(text).slice(0, 100)}`;
+  }
+  return null;
+}
+
 /**
  * Check the answer to a call to a retired tool.
  * @param {boolean} isError - Whether the result was a tool error

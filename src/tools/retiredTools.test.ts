@@ -28,6 +28,9 @@ import {
 } from "./retiredTools";
 import TOOL_NAMES from "./toolNames.json";
 
+// tools/list lists every registered tool here, the hidden ones included.
+vi.mock("./hiddenTools", () => ({ leaveHiddenToolsUnlisted: () => {} }));
+
 vi.mock("../services/search/searchService", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../services/search/searchService")>()),
   fetchPOICategories: async () => ({ poiCategories: [{ id: 9379, name: "Bar" }] }),
@@ -87,14 +90,6 @@ describe("RETIRED_TOOLS mappings", () => {
     expect(RETIRED_TOOLS.get("tomtom-ev-routing")?.message).toContain('sortBy: "detourOffset"');
     expect(discover.safeParse({ where: { ...where, sortBy: "detourOffset" } }).success).toBe(true);
     expect(discover.safeParse({ where }).success).toBe(false);
-  });
-
-  it("spells out how tomtom-area-search's corner pairs and polygon become a within scope", () => {
-    const message = RETIRED_TOOLS.get("tomtom-area-search")?.message;
-    expect(message).toContain(
-      "boundingBox [topLeftLon, bottomRightLat, bottomRightLon, topLeftLat], that is [west, south, east, north]"
-    );
-    expect(message).toContain('geometries: [{ type: "Polygon", coordinates: [vertices');
   });
 });
 

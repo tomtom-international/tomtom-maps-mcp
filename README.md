@@ -261,12 +261,28 @@ These guides help you integrate the MCP server with your tools and environments:
 | `tomtom-dynamic-map` | Interactive map with markers, routes and polygons, rendered by the MCP app | https://developer.tomtom.com/map-display-api/documentation/tomtom-orbis-maps/vector-style |
 | `tomtom-data-viz` | Visualize a GeoJSON dataset — markers, heatmaps, clusters, choropleths — from a URL or inline data | https://developer.tomtom.com/map-display-api/documentation/tomtom-orbis-maps/vector-style |
 
+### Deprecated tools
+
+These tools were replaced in 1.7.0. They aren't listed, so a model doesn't see them, but a call that names one still takes its 1.6.16 inputs and returns its 1.6.16 result, so an integration that hasn't moved to the new tools yet keeps working. The one difference: `tomtom-traffic`'s `incidentSummary` has the current, larger format. Move to the new tools: these will be removed in a later major release.
+
+| Tool | Use instead |
+|------|-------------|
+| `tomtom-fuzzy-search` | `tomtom-discover-places`, or `tomtom-locate-place` for one named place |
+| `tomtom-poi-search` | `tomtom-discover-places` |
+| `tomtom-nearby` | `tomtom-discover-places` |
+| `tomtom-area-search` | `tomtom-discover-places`, or `tomtom-locate-place` for an area's boundary |
+| `tomtom-ev-search` | `tomtom-discover-places` |
+| `tomtom-search-along-route` | `tomtom-discover-places` |
+| `tomtom-geocode` | `tomtom-locate-place` |
+| `tomtom-routing` | `tomtom-plan-route` |
+| `tomtom-traffic` | `tomtom-get-traffic` |
+
 Every data tool returns the model a trimmed projection and, in the same result's
 `_meta`, the data its MCP app draws client-side. The server
 keeps none of it. See [docs/tools-architecture.md](./docs/tools-architecture.md)
-for the full round trip, and why four tools are hidden from the model.
+for the full round trip, and why four tools are app-only.
 
-A removed or replaced tool isn't listed, but calling it by name returns an error that names the tool to use instead and how its inputs map, or says why none does. The error's `details` hold the tool, the last release that listed it, and `replacedBy`: the replacements your client is offered.
+A tool that was removed or renamed isn't listed, but calling it by name returns an error that names the tool to use instead and how its inputs map, or says why none does. The error's `details` hold the tool, the last release that listed it, and `replacedBy`: the replacements your client is offered.
 
 A tool that kept its name and changed its inputs does the same for a call that still uses the old ones: the error says what changed, and the call does not run. `details` holds the tool, the last release that had the previous contract, and `inputs`, the arguments that triggered it.
 

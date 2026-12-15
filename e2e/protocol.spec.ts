@@ -16,9 +16,16 @@
 
 import { EXTENSION_ID, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { Client, type ClientOptions } from "@modelcontextprotocol/sdk/client/index.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, test } from "@playwright/test";
-import { APP_URIS, LISTED_FOR_APPS, LISTED_FOR_TEXT_ONLY, listed } from "../src/appListings";
+import {
+  APP_URIS,
+  HIDDEN_TOOLS,
+  LISTED_FOR_APPS,
+  LISTED_FOR_TEXT_ONLY,
+  listed,
+} from "../src/appListings";
 import { APP_CSP } from "../src/tools/shared/app-csp";
 
 const MCP_URLS: Record<string, string> = {
@@ -67,6 +74,28 @@ test.describe(`${target}: the MCP protocol over HTTP`, () => {
 
     expect(listed(tools)).toEqual(LISTED_FOR_TEXT_ONLY);
     expect(resources).toEqual([]);
+  });
+
+  test("runs a hidden tool that a call names, though tools/list leaves it out", async () => {
+    const client = await connect("?apps=true", APPS_CLIENT);
+    const { tools } = await client.listTools();
+    const text = (result: unknown) =>
+      ((result as CallToolResult).content[0] as { text: string }).text;
+    for (const name of HIDDEN_TOOLS) {
+      expect(tools.map((tool) => tool.name), name).not.toContain(name);
+      // Arguments its schema rejects: the tool's own validation answers, and no TomTom API is called.
+      const result = await client.callTool({ name, arguments: { response_detail: 42 } });
+      expect(result.isError, name).toBe(true);
+      expect(text(result), name).toContain("response_detail");
+      expect(text(result), name).not.toMatch(/not found/i);
+    }
+    // An input 1.6.12 removed gets the error that says what changed.
+    const previous = await client.callTool({
+      name: "tomtom-geocode",
+      arguments: { query: "Amsterdam", ofs: 10 },
+    });
+    expect(text(previous)).toContain("tomtom-geocode no longer takes ofs");
+    await client.close();
   });
 
   test("serves every app as an MCP app with its CSP and a built bundle", async () => {

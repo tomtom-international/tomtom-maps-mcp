@@ -38,6 +38,8 @@ import {
   DATA_VIZ_SSRF_CASES,
   DISCOVER_SCOPE_CASES,
   RETIRED_TOOL_CASE,
+  HIDDEN_TOOL_CASE,
+  checkHiddenToolResult,
   checkDiscoverResponse,
   checkLocateResponse,
   checkRetiredToolError,
@@ -701,6 +703,21 @@ async function checkRetiredTool(results) {
   );
 }
 
+async function checkHiddenTool(results) {
+  console.log("\nHIDDEN TOOLS");
+  console.log("-".repeat(40));
+  const listed = await callToolsList();
+  const data = await callTool(HIDDEN_TOOL_CASE.name, HIDDEN_TOOL_CASE.arguments);
+  const text = data._error ? data.error : JSON.stringify(data);
+  const problem = checkHiddenToolResult(Boolean(data._error), text, listed);
+  results.addResult(
+    "hidden-tools",
+    HIDDEN_TOOL_CASE.name,
+    problem ? "FAIL" : "PASS",
+    problem ?? "unlisted, and answers a call"
+  );
+}
+
 async function checkReviewRegressions(results) {
   const call = async (name, args) => {
     const data = await callTool(name, args);
@@ -735,6 +752,7 @@ async function main() {
     await runTests(SCENARIOS, results);
     if (!TOOL_FILTER) {
       await checkRetiredTool(results);
+      await checkHiddenTool(results);
       await checkReviewRegressions(results);
     }
   } finally {

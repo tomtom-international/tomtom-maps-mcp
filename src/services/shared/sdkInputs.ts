@@ -50,7 +50,7 @@ function isPOICategory(value: string): value is POICategory {
 }
 
 /** Returns the values when the guard accepts them all; otherwise throws the error built from the rest. */
-function narrowAll<T extends string>(
+export function narrowAll<T extends string>(
   values: string[],
   guard: (value: string) => value is T,
   toError: (unknown: string[]) => IncorrectError
@@ -73,8 +73,8 @@ export function toPOICategories(values: string[] | undefined): POICategory[] | u
   );
 }
 
-/** The geography filters take a comma-separated string, e.g. entityType "Municipality,Neighbourhood". */
-function splitList(value: string | undefined): string[] | undefined {
+/** A comma-separated list input, e.g. entityType "Municipality,Neighbourhood", as a list. */
+export function splitList(value: string | undefined): string[] | undefined {
   return value
     ?.split(",")
     .map((item) => item.trim())

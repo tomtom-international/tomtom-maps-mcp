@@ -207,7 +207,8 @@ HTTP header the server reads.
 | Changed | Must move with it |
 |---|---|
 | a tool added | [`Adding_new_tools.md`](../../../Adding_new_tools.md) steps 7 and 8, its name in `src/tools/toolNames.json` included; plus `e2e/tools.spec.ts` and the app directory |
-| a tool renamed or removed | [`Adding_new_tools.md`](../../../Adding_new_tools.md) § Renaming or removing a tool: the old name's `RETIRED_TOOLS` entry, the ledger, entries replaced by it, and its `CONTRACT_CHANGES` entry deleted; plus `e2e/tools.spec.ts` and the app directory |
+| a tool replaced by a new one | [`Adding_new_tools.md`](../../../Adding_new_tools.md) § Replacing a tool: a `deprecated` field on its row, its description's notice, and a **Deprecated** CHANGELOG entry, not a `RETIRED_TOOLS` entry |
+| a tool retired or removed | [`Adding_new_tools.md`](../../../Adding_new_tools.md) § Retiring or removing a tool: the old name's `RETIRED_TOOLS` entry, the ledger, entries replaced by it, and its `CONTRACT_CHANGES` entry deleted; plus `e2e/tools.spec.ts` and the app directory |
 | a tool input added, removed or changed | [`Adding_new_tools.md`](../../../Adding_new_tools.md) § Adding an input to an existing tool; `CHANGELOG.md` — a removed advertised input under **BREAKING**; `README.md` where it documents the input. An input removed or reshaped on a tool that keeps its name also gets a `CONTRACT_CHANGES` entry ([ADR 0011](../../../docs/adr/0011-previous-contract-answers.md)) |
 | a tool's `description` | `tool-registry.test.ts` where it pins the wording; the tool's row in `README.md` *Available Tools*; its entry in `manifest-binary.json`'s `tools` |
 | a result shape or geometry | `README.md` § Getting geometry out of a tool response, which documents the shape as a contract; the app that reads it; the ADR whose decision it changes |

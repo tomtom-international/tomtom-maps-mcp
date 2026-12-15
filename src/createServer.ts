@@ -20,6 +20,7 @@ import { clientName } from "./clientSession";
 import { RequestContextHolder } from "./requestContextHolder";
 import { isHttpMode, requireApiKey } from "./services/base/tomtomClient";
 import { logToolCalls } from "./tools/callLog/toolCallLog";
+import { leaveHiddenToolsUnlisted } from "./tools/hiddenTools";
 import { registerTools } from "./tools/register";
 import { answerRetiredTools } from "./tools/retiredTools";
 import { logger } from "./utils/logger";
@@ -78,6 +79,7 @@ export async function createServer(clientApps?: ClientApps): Promise<McpServer> 
 
   const withoutApps = registerTools(server);
   answerRetiredTools(server);
+  leaveHiddenToolsUnlisted(server);
   logToolCalls(server);
   const hideApps = () => {
     for (const hide of withoutApps) hide();

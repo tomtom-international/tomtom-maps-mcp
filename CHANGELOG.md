@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every signed-in user gets an API key scoped to their MCP project, whether they sign in with a TomTom account, pay as they go or use their company's sign-in. The server picks the first active project the user can write to that has an active bundle with the MCP Server product, and asks ULS for a key scoped to that project and bundle. The freemium key is now only the fallback: when the user has no such project, when the lookup fails or when ULS refuses the scope. The `MCP project lookup` log line says which key the user got, and why.
 - The server remembers each user's MCP project for 5 minutes, or for 1 minute when it found none or ULS refused its scope, so most tool calls need only the key exchange. The lookup reads up to 200 projects per page from the Account API's `project.v3` service and fetches the details of the projects the user can write to, four at a time.
 
+### Deprecated
+- The nine tools 1.7.0 replaced can be called again, with their 1.6.16 inputs and results: `tomtom-fuzzy-search`, `tomtom-poi-search`, `tomtom-nearby`, `tomtom-area-search`, `tomtom-ev-search`, `tomtom-search-along-route`, `tomtom-geocode`, `tomtom-routing` and `tomtom-traffic`. 1.7.0 removed them in the same release that added their replacements, so an integration that called them by name broke with no time to move. Only `tomtom-traffic`'s `incidentSummary` differs from 1.6.16, in the current, larger format. They aren't in `tools/list`, so a model only sees the new tools, and they'll be removed in a later major release.
+- A call to one of them with an input 1.6.12 removed gets the error that says what changed again, instead of the replaced-tool error.
+
 ## [1.7.0] - 2026-12-02
 
 ### Added

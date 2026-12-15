@@ -163,9 +163,13 @@ below restates those. Everything here is a judgement Biome and `tsc` cannot make
   steps and checks are in [`Adding_new_tools.md`](./Adding_new_tools.md).
 - **No service result carries the API key** — the maps-sdk copies request parameters into some results.
   `src/services/apiKeyLeak.test.ts` covers each service function; a new one gets a case there.
+- **A replaced tool is deprecated before it is retired** ([ADR 0013](./docs/adr/0013-replaced-tools-are-deprecated-first.md)).
+  Its registry row gets `deprecated: { replacedBy }`, with `hidden: true` to leave it out of `tools/list`, and
+  its description starts with `deprecationNotice(replacedBy)`. It keeps running, and keeps its `CONTRACT_CHANGES`
+  entry, until a major release retires it.
 - **A tool name, once merged, is never free again** ([ADR 0010](./docs/adr/0010-retired-tool-names-answer.md)).
-  A new tool adds its name to `src/tools/toolNames.json`, and no name ever leaves that file. A renamed or removed
-  tool gets an entry in `RETIRED_TOOLS` (`src/tools/retiredTools.ts`):
+  A new tool adds its name to `src/tools/toolNames.json`, and no name ever leaves that file. A retired tool, or a
+  removed one that can no longer run, gets an entry in `RETIRED_TOOLS` (`src/tools/retiredTools.ts`):
   - `lastRelease` is the latest release tag whose `src/` registers it, for a removal not yet released the latest
     release.
   - `replacedBy` lists only tools the server registers. When a replacement is retired in turn, the entry moves
