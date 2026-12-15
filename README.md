@@ -536,7 +536,7 @@ pnpm store prune         # Clear cache
 ### Unauthorized (401) and Forbidden (403) Errors
 "TomTom rejected the API key" is a 401: TomTom doesn't know the key. The message says where to fix it: the server's `TOMTOM_API_KEY`, the `tomtom-api-key` header your client sends, or, if you signed in to the hosted server, reconnect to sign in again.
 
-"TomTom refused this request" is a 403: the key is valid, but it or its account can't make the request. Either:
+"TomTom refused" is a 403: the key is valid, but it or its account can't make the request. Either:
 - The account has used up its free requests for that API. See the free allowances on the [pricing page](https://docs.tomtom.com/pricing).
 - The account's plan doesn't include that API. If you signed in, upgrade your plan on the [TomTom Developer Portal](https://my.tomtom.com/). See the plans on the [pricing page](https://docs.tomtom.com/pricing).
 - The API isn't among the key's products. Log in to the [TomTom Developer Portal](https://my.tomtom.com/) and check that your API key has every product this server uses: Search, Geocoding, Reverse Geocoding, Routing, Traffic and Map Display.

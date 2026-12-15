@@ -52,6 +52,8 @@ let scopedKeyAnswer: "key" | "invalid_scope" | "invalid_grant" = "key";
 let apiKeyScopes: (string | null)[] = [];
 let listProjectsCalls = 0;
 let accountTokenExchanges = 0;
+/** The status TomTom's APIs answer a tool's call with. */
+let tomtomStatus = 500;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -89,7 +91,7 @@ function stubUpstreams() {
     }
     if (url.startsWith(ACCOUNT_API)) return Promise.resolve(accountApiAnswer(url));
     if (new URL(url).hostname === "localhost") return realFetch(input, init);
-    return Promise.resolve(json({}, 500));
+    return Promise.resolve(json({}, tomtomStatus));
   });
 }
 
@@ -99,6 +101,11 @@ function signUserToken(tenant: Tenant, objectId: string | undefined = randomUUID
 }
 
 async function callTool(token: string): Promise<number> {
+  return (await postToolCall(token)).status;
+}
+
+/** The tool call's response, its body read. */
+async function postToolCall(token: string): Promise<{ status: number; body: string }> {
   const response = await fetch(`http://localhost:${TEST_PORT}/${ENDPOINT_MCP}`, {
     method: "POST",
     headers: {
@@ -114,8 +121,7 @@ async function callTool(token: string): Promise<number> {
       params: { name: "tomtom-locate-place", arguments: { query: "Amsterdam" } },
     }),
   });
-  await response.text();
-  return response.status;
+  return { status: response.status, body: await response.text() };
 }
 
 function logLine(spy: { mock: { calls: unknown[][] } }, message: string) {
@@ -152,6 +158,7 @@ describe("A signed-in user's project scope", () => {
     apiKeyScopes = [];
     listProjectsCalls = 0;
     accountTokenExchanges = 0;
+    tomtomStatus = 500;
     vi.restoreAllMocks();
   });
 
@@ -166,6 +173,15 @@ describe("A signed-in user's project scope", () => {
       expect(lookupLine(info)).toMatchObject({ project: "scoped", projectId: "project-1" });
     }
   );
+
+  it("tells a signed-in user TomTom refused, to upgrade their plan rather than edit a key", async () => {
+    tomtomStatus = 403;
+
+    const { body } = await postToolCall(await signUserToken("ciam"));
+
+    expect(body).toContain("TomTom refused this request for the signed-in user's account");
+    expect(body).not.toMatch(/TOMTOM_API_KEY|tomtom-api-key header/);
+  });
 
   it("looks the project up once per user, not once per call", async () => {
     const token = await signUserToken("ciam");

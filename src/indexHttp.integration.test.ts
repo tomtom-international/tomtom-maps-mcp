@@ -589,6 +589,23 @@ describe("every TomTom call over HTTP names the client in its user agent", () =>
     }
   );
 
+  it("tells a client whose tomtom-api-key TomTom rejects to check that header", async () => {
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) =>
+      new URL(input instanceof Request ? input.url : input.toString()).hostname === "localhost"
+        ? realFetch(input, init)
+        : Promise.resolve(new Response("{}", { status: 401 }))
+    );
+
+    const result = await callToolOverHttp("claude-code", "tomtom-locate-place", {
+      query: "Amsterdam",
+    });
+
+    const [content] = result.content as { text: string }[];
+    expect(result.isError).toBe(true);
+    expect(content.text).toContain("check the request's tomtom-api-key header");
+  });
+
   it.each([...AI_CLIENTS, ...CLIENTS_WITHOUT_VALID_NAME, ...CLIENTS_AT_NAME_LIMIT])(
     "names client $name in the MCP App user agent of tomtom-get-app-config",
     async ({ name, userAgentToken }) => {
