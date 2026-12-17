@@ -1,0 +1,5 @@
+/* What the live data rewrites between runs, hidden from the baseline screenshots: the traffic timer and the incident popup. */
+#live-traffic-timer,
+.maplibregl-popup:has(.incident-popup) {
+  visibility: hidden !important;
+}

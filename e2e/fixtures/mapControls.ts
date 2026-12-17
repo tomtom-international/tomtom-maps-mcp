@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { fileURLToPath } from "node:url";
 import { expect, test, type Frame, type FrameLocator, type Page } from "@playwright/test";
 import type { TrafficFlowModule, TrafficIncidentsModule } from "@tomtom-org/maps-sdk/map";
 import type { Map as MapLibreMap } from "maplibre-gl";
@@ -49,6 +50,8 @@ const BASELINE_MAX_DIFF_PIXEL_RATIO = 0.3;
 
 const MAP_TIMEOUT = 30_000;
 
+const LIVE_ELEMENTS_CSS = fileURLToPath(new URL("liveElements.css", import.meta.url));
+
 /** The inner app frame, which the sandbox creates with doc.write, so its URL is about:blank. */
 export async function innerAppFrame(page: Page): Promise<Frame> {
   for (let i = 0; i < 60; i++) {
@@ -70,12 +73,12 @@ async function mapIdle(page: Page): Promise<void> {
   }, undefined, { timeout: MAP_TIMEOUT });
 }
 
-/** The map matches its baseline screenshot, with the controls, live timer and popups masked. */
+/** The map matches its baseline screenshot, controls included, with only the elements live data rewrites hidden. */
 async function expectMapMatches(page: Page, app: FrameLocator, baseline: string): Promise<void> {
   await mapIdle(page);
   await expect(app.locator(".maplibregl-canvas"), `the map matches ${baseline}`).toHaveScreenshot(baseline, {
     maxDiffPixelRatio: BASELINE_MAX_DIFF_PIXEL_RATIO,
-    mask: [app.locator(".map-controls"), app.locator("#live-traffic-timer"), app.locator(".maplibregl-popup")],
+    stylePath: LIVE_ELEMENTS_CSS,
     timeout: MAP_TIMEOUT,
   });
 }
