@@ -804,6 +804,7 @@ function addTitleOverlay(title: string): void {
 
   const el = document.createElement("div");
   el.id = "viz-title-overlay";
+  el.dataset.testid = "viz-title-overlay";
   el.className = "viz-title";
   el.textContent = title;
 

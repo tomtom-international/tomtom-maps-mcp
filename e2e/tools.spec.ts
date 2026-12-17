@@ -31,10 +31,10 @@ import {
  */
 
 interface PopupCheck {
-  /** CSS selector for the popup container. */
-  selector: string;
-  /** CSS selector for the text element that must not be empty. */
-  textSelector: string;
+  /** Test id of the popup. */
+  testId: string;
+  /** Test id of the text element that must not be empty. */
+  textTestId: string;
 }
 
 interface ToolDef {
@@ -43,7 +43,7 @@ interface ToolDef {
   description: string;
   /** Keyword expected in the JSON result (lowercase match). */
   contentCheck?: string;
-  /** Extra selectors to verify inside the app iframe. */
+  /** Test ids of extra elements to verify inside the app iframe. */
   appChecks?: string[];
   /** Whether traffic toggle should be present (default: true). */
   hasTraffic?: boolean;
@@ -60,8 +60,8 @@ interface ToolDef {
 }
 
 const POI_POPUP: PopupCheck = {
-  selector: ".poi-popup-container",
-  textSelector: ".poi-name",
+  testId: "poi-popup",
+  textTestId: "poi-name",
 };
 
 const TOOLS: ToolDef[] = [
@@ -99,12 +99,12 @@ const TOOLS: ToolDef[] = [
     contentCheck: "featurecollection", drawn: ["LineString"] },
   // Traffic
   { name: "tomtom-get-traffic", description: "get-traffic: renders live traffic flow with auto-opened incident popup",
-    contentCheck: "incidents", appChecks: ["#live-traffic-timer", ".live-dot", ".live-label"] },
+    contentCheck: "incidents", appChecks: ["live-traffic-timer", "live-traffic-dot", "live-traffic-label"] },
   // Map & Viz
   { name: "tomtom-dynamic-map", description: "dynamic-map: renders marker at Amsterdam, shows popup on click",
     hasIncidents: true },
   { name: "tomtom-data-viz", description: "data-viz: renders data visualization with title overlay",
-    appChecks: ["#viz-title-overlay"], flowInView: false, drawn: ["Point"] },
+    appChecks: ["viz-title-overlay"], flowInView: false, drawn: ["Point"] },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -140,17 +140,17 @@ async function runToolWithUI(
 
 /** Verify common map elements: canvas, controls, and the app's own DOM. */
 async function verifyMapRendered(app: FrameLocator, tool: ToolDef) {
-  await expect(app.locator("#sdk-map")).toHaveClass(/visible/, { timeout: 30_000 });
+  await expect(app.getByTestId("sdk-map")).toHaveClass(/visible/, { timeout: 30_000 });
   await expect(app.locator(".maplibregl-canvas")).toBeVisible();
-  await expect(app.locator(".map-controls")).toBeVisible();
+  await expect(app.getByTestId("map-controls")).toBeVisible();
   if (tool.hasTraffic !== false) {
-    await expect(app.locator(".map-control-btn.traffic-btn")).toBeVisible();
+    await expect(app.getByTestId("map-traffic-flow-toggle")).toBeVisible();
   }
 
   // Tool-specific DOM checks
   if (tool.appChecks) {
-    for (const selector of tool.appChecks) {
-      await expect(app.locator(selector)).toBeVisible({ timeout: 15_000 });
+    for (const testId of tool.appChecks) {
+      await expect(app.getByTestId(testId)).toBeVisible({ timeout: 15_000 });
     }
   }
 }
@@ -159,14 +159,14 @@ async function verifyMapRendered(app: FrameLocator, tool: ToolDef) {
 async function verifyMapControls(page: Page, app: FrameLocator, tool: ToolDef) {
   if (tool.hasTraffic !== false) {
     await verifyTrafficToggle(page, app, {
-      selector: ".map-control-btn.traffic-btn",
+      testId: "map-traffic-flow-toggle",
       layer: "flow",
       requireDrawn: tool.flowInView !== false,
     });
   }
   if (tool.hasIncidents) {
     await verifyTrafficToggle(page, app, {
-      selector: ".map-control-btn.incidents-btn",
+      testId: "map-traffic-incidents-toggle",
       layer: "incidents",
       requireDrawn: false,
     });
@@ -243,20 +243,20 @@ async function verifyMarkerPopup(app: FrameLocator, page: Page, popupCheck: Popu
   expect(await clicked.jsonValue()).toBe(true);
 
   // Verify popup appeared with content
-  await expect(app.locator(popupCheck.selector)).toBeVisible({ timeout: 5_000 });
-  await expect(app.locator(popupCheck.textSelector)).not.toBeEmpty();
+  await expect(app.getByTestId(popupCheck.testId)).toBeVisible({ timeout: 5_000 });
+  await expect(app.getByTestId(popupCheck.textTestId)).not.toBeEmpty();
 
   // Close popup and verify it disappears
   await app.locator(".maplibregl-popup-close-button").click();
-  await expect(app.locator(popupCheck.selector)).not.toBeVisible();
+  await expect(app.getByTestId(popupCheck.testId)).not.toBeVisible();
 }
 
 /** Traffic: auto-opened incident popup with title and data rows. */
 async function verifyTrafficPopup(app: FrameLocator) {
-  const popup = app.locator(".incident-popup");
+  const popup = app.getByTestId("incident-popup");
   await expect(popup).toBeVisible({ timeout: 15_000 });
-  await expect(app.locator(".incident-popup-title")).not.toBeEmpty();
-  await expect(app.locator(".incident-popup-row").first()).toBeVisible();
+  await expect(app.getByTestId("incident-popup-title")).not.toBeEmpty();
+  await expect(app.getByTestId("incident-popup-row").first()).toBeVisible();
 }
 
 /** Dynamic map: click canvas center to hit Amsterdam marker, verify popup content. */
@@ -267,11 +267,11 @@ async function verifyDynamicMapPopup(app: FrameLocator) {
 
   await canvas.click({ position: { x: box.width / 2, y: box.height / 2 } });
 
-  const popup = app.locator(".dm-popup");
+  const popup = app.getByTestId("dm-popup");
   // Soft check: canvas click coordinates are approximate for dynamic-map
   try {
     await expect(popup).toBeVisible({ timeout: 5_000 });
-    await expect(app.locator(".dm-popup-title")).toContainText("Amsterdam");
+    await expect(app.getByTestId("dm-popup-title")).toContainText("Amsterdam");
   } catch {
     // Marker may not be exactly at center — log but don't fail
   }
@@ -344,8 +344,8 @@ test.describe("Tools — show_ui: false", () => {
     const app = getAppFrame(page);
 
     // Verify pill indicator
-    await expect(app.locator("#ui-hidden-indicator")).toBeVisible({ timeout: 15_000 });
-    await expect(app.locator(".indicator-pill")).toContainText("Data processed");
+    await expect(app.getByTestId("ui-hidden-indicator")).toBeVisible({ timeout: 15_000 });
+    await expect(app.getByTestId("ui-indicator-pill")).toContainText("Data processed");
 
     // Map should be hidden
     await expect(app.locator("html")).toHaveClass(/ui-hidden/);
@@ -369,7 +369,7 @@ test.describe("Tools — tool error", () => {
       with: { where: { mode: "within", queries: ["Germany"] }, show_ui: true },
     });
 
-    await expect(app.locator("#ui-error-indicator")).toBeVisible({ timeout: 30_000 });
+    await expect(app.getByTestId("ui-error-indicator")).toBeVisible({ timeout: 30_000 });
 
     await page.getByTestId("tab-result").click();
     const result = page.getByTestId("json-result");

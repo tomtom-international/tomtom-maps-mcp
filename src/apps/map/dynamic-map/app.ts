@@ -331,14 +331,14 @@ function buildMarkerPopupHtml(props: Record<string, unknown>): string {
     }
   }
 
-  let html = `<div class="dm-popup">`;
+  let html = `<div class="dm-popup" data-testid="dm-popup">`;
 
   // Category line (small, muted — like poi-popup)
   if (category) {
     html += `<div class="dm-popup-category">${escapeHtml(category)}</div>`;
   }
 
-  html += `<h3 class="dm-popup-title">${label}</h3>`;
+  html += `<h3 class="dm-popup-title" data-testid="dm-popup-title">${label}</h3>`;
 
   if (description) {
     html += `<div class="dm-popup-description">${escapeHtml(description)}</div>`;
@@ -373,13 +373,13 @@ function buildRoutePopupHtml(props: Record<string, unknown>): string {
   const name = escapeHtml(String(props.routeName || "Route"));
   const isCalculatedRoute = !!(props.distance && props.travelTime);
 
-  let html = `<div class="dm-popup">`;
+  let html = `<div class="dm-popup" data-testid="dm-popup">`;
 
   if (!isCalculatedRoute) {
     html += `<div class="dm-popup-category">Custom path</div>`;
   }
 
-  html += `<h3 class="dm-popup-title">${name}</h3>`;
+  html += `<h3 class="dm-popup-title" data-testid="dm-popup-title">${name}</h3>`;
 
   if (isCalculatedRoute) {
     const stats: string[] = [];

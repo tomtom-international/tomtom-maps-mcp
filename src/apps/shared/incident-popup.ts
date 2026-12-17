@@ -24,7 +24,7 @@ const MAGNITUDE_STYLES: Record<DelayMagnitude, { label: string; color: string }>
 
 function row(icon: string, content: string, color?: string): string {
   const style = color ? ` style="color:${color}"` : "";
-  return `<div class="incident-popup-row"><span class="incident-popup-icon"${style}>${icon}</span>${content}</div>`;
+  return `<div class="incident-popup-row" data-testid="incident-popup-row"><span class="incident-popup-icon"${style}>${icon}</span>${content}</div>`;
 }
 
 /** "road-closed" → "Road closed" */
@@ -43,7 +43,7 @@ export function buildIncidentPopupHtml(props: IncidentProperties): string {
   const title =
     props.description || category || (magnitude ? `${magnitude.label} congestion` : "Traffic");
 
-  let html = `<div class="incident-popup"><div class="incident-popup-title">${escapeHtml(title)}</div>`;
+  let html = `<div class="incident-popup" data-testid="incident-popup"><div class="incident-popup-title" data-testid="incident-popup-title">${escapeHtml(title)}</div>`;
 
   if (props.description && category) {
     html += row(ICON_WARNING, `<span>${escapeHtml(category)}</span>`);

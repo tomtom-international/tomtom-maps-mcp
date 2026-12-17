@@ -16,7 +16,6 @@
 
 import { fileURLToPath } from "node:url";
 import { expect, test, type Frame, type FrameLocator, type Page } from "@playwright/test";
-import type { TrafficFlowModule, TrafficIncidentsModule } from "@tomtom-org/maps-sdk/map";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
 /**
@@ -24,13 +23,12 @@ import type { Map as MapLibreMap } from "maplibre-gl";
  *
  * The theme is compared with baseline screenshots, loosely enough for the live map to drift between
  * runs, and tightly enough to fail a map in the other theme. The traffic buttons are clicked on and off,
- * and the SDK says whether their layers show, while MapLibre says whether they draw in view.
+ * and MapLibre says whether their layers show and whether they draw in view.
  */
 
 /** What `createMapControls` exposes to the tests. */
 export type E2eWindow = Window & {
   __e2e_ml?: MapLibreMap;
-  __e2e_traffic?: { flow?: TrafficFlowModule; incidents?: TrafficIncidentsModule };
 };
 
 /** The traffic buttons, by the SDK module each one switches. */
@@ -47,6 +45,11 @@ const LAYER_SOURCE: Record<TrafficLayer, string> = {
  * move it by up to about 0.16. The other theme differs in at least 0.88, so this still fails it.
  */
 const BASELINE_MAX_DIFF_PIXEL_RATIO = 0.3;
+
+/** The buttons are plain SVG on a flat colour, so unlike the map they must match to the pixel, give or take antialiasing. */
+const BUTTON_MAX_DIFF_PIXEL_RATIO = 0.01;
+
+const THEME_TOGGLE = "map-theme-toggle";
 
 const MAP_TIMEOUT = 30_000;
 
@@ -84,9 +87,16 @@ async function expectMapMatches(page: Page, app: FrameLocator, baseline: string)
 }
 
 /** Clicks a map control, then moves the pointer off the map so its hover style leaves the screenshots. */
-async function clickControl(page: Page, app: FrameLocator, selector: string): Promise<void> {
-  await app.locator(selector).click();
+async function clickControl(page: Page, app: FrameLocator, testId: string): Promise<void> {
+  await app.getByTestId(testId).click();
   await page.mouse.move(0, 0);
+}
+
+/** The button looks like its baseline, which tells the states apart: the active blue, the sun and the moon. */
+async function expectButtonMatches(app: FrameLocator, testId: string, baseline: string): Promise<void> {
+  await expect(app.getByTestId(testId), `${testId} matches ${baseline}`).toHaveScreenshot(baseline, {
+    maxDiffPixelRatio: BUTTON_MAX_DIFF_PIXEL_RATIO,
+  });
 }
 
 /** The geometry types the app's own GeoJSON layers draw on screen, sorted; none while the map is missing or moving. */
@@ -109,61 +119,58 @@ export async function appGeometryTypes(page: Page): Promise<string[]> {
  * the app's own layers still drawn, then the light one again.
  */
 export async function verifyThemeToggle(page: Page, app: FrameLocator, baselinePrefix: string): Promise<void> {
-  const selector = ".map-control-btn.theme-btn";
-  const button = app.locator(selector);
-  await expect(button.locator("svg circle"), "the theme starts light, with the sun icon").toHaveCount(1);
+  const button = app.getByTestId(THEME_TOGGLE);
+  await expect(button, "the theme starts light").toHaveAttribute("data-theme", "light");
+  await expectButtonMatches(app, THEME_TOGGLE, "theme-toggle-light.png");
   await expectMapMatches(page, app, `${baselinePrefix}-light.png`);
   const lightTypes = await appGeometryTypes(page);
 
-  await clickControl(page, app, selector);
-  await expect(button.locator("svg path"), "the dark theme shows the moon icon").toHaveCount(1);
+  await clickControl(page, app, THEME_TOGGLE);
+  await expect(button, "the button switches to dark").toHaveAttribute("data-theme", "dark");
+  await expectButtonMatches(app, THEME_TOGGLE, "theme-toggle-dark.png");
   await expectMapMatches(page, app, `${baselinePrefix}-dark.png`);
   await expect
     .poll(() => appGeometryTypes(page), { message: "the app's own layers draw on the dark map too" })
     .toEqual(lightTypes);
 
-  await clickControl(page, app, selector);
-  await expect(button.locator("svg circle"), "the light theme shows the sun icon again").toHaveCount(1);
+  await clickControl(page, app, THEME_TOGGLE);
+  await expect(button, "the button switches back to light").toHaveAttribute("data-theme", "light");
+  await expectButtonMatches(app, THEME_TOGGLE, "theme-toggle-light.png");
   await expectMapMatches(page, app, `${baselinePrefix}-light.png`);
 }
 
-/** Whether the SDK shows a traffic layer, how many features its layers draw in view, and the zoom they start at. */
+/** Whether a traffic source has a layer shown, how many features its layers draw in view, and the zoom they start at. */
 async function trafficState(page: Page, layer: TrafficLayer) {
   const appFrame = await innerAppFrame(page);
   return appFrame.evaluate(
-    ({ layer, source }) => {
-      const { __e2e_ml: map, __e2e_traffic: traffic } = window as E2eWindow;
-      const incidents = traffic?.incidents;
-      const shown =
-        layer === "flow"
-          ? !!traffic?.flow?.isVisible()
-          : !!incidents && incidents.isVisible() && incidents.isIconsVisible();
+    ({ source }) => {
+      const map = (window as E2eWindow).__e2e_ml;
       const layerIds = map!.getStyle().layers
         .filter((styleLayer) => "source" in styleLayer && styleLayer.source === source)
         .map((styleLayer) => styleLayer.id);
+      const shown = layerIds.some((id) => map!.getLayoutProperty(id, "visibility") !== "none");
       const drawn = layerIds.length ? map!.queryRenderedFeatures({ layers: layerIds }).length : 0;
       const minZoom = Math.min(...map!.getStyle().layers
         .filter((styleLayer) => layerIds.includes(styleLayer.id))
         .map((styleLayer) => styleLayer.minzoom ?? 0));
       return { shown, drawn, zoom: map!.getZoom(), minZoom };
     },
-    { layer, source: LAYER_SOURCE[layer] },
+    { source: LAYER_SOURCE[layer] },
   );
 }
 
-/** Clicks a traffic button and waits for it, the SDK and the map to agree the layer is `on` or off. */
+/** Clicks a traffic button and waits for it and the map to agree the layer is `on` or off. */
 async function switchTraffic(
   page: Page,
   app: FrameLocator,
-  { selector, layer, requireDrawn }: TrafficToggle,
+  { testId, layer, requireDrawn }: TrafficToggle,
   on: boolean,
 ): Promise<void> {
-  await clickControl(page, app, selector);
-  const button = app.locator(selector);
-  if (on) await expect(button, `${selector} turns on`).toHaveClass(/\bactive\b/);
-  else await expect(button, `${selector} turns off`).not.toHaveClass(/\bactive\b/);
+  await clickControl(page, app, testId);
+  await expect(app.getByTestId(testId), `${testId} is pressed: ${on}`).toHaveAttribute("aria-pressed", String(on));
+  await expectButtonMatches(app, testId, `${testId}-${on ? "on" : "off"}.png`);
   await expect
-    .poll(async () => (await trafficState(page, layer)).shown, { message: `the SDK shows ${layer}: ${on}` })
+    .poll(async () => (await trafficState(page, layer)).shown, { message: `a ${layer} layer shows: ${on}` })
     .toBe(on);
   await mapIdle(page);
   const drawn = expect.poll(async () => (await trafficState(page, layer)).drawn, {
@@ -190,16 +197,17 @@ async function zoomToLayer(page: Page, layer: TrafficLayer): Promise<void> {
 }
 
 interface TrafficToggle {
-  selector: string;
+  /** The button's test id. */
+  testId: string;
   layer: TrafficLayer;
   /** False where the layer may have nothing in view, as live incidents may not: it is then not required to draw. */
   requireDrawn: boolean;
 }
 
-/** A traffic button starts off, then each click turns its layer on and off, in the SDK and on the map. */
+/** A traffic button starts off, then each click turns its layer on and off, and the map shows or hides its layers. */
 export async function verifyTrafficToggle(page: Page, app: FrameLocator, toggle: TrafficToggle): Promise<void> {
-  await expect(app.locator(toggle.selector), `${toggle.selector} starts off`).not.toHaveClass(/\bactive\b/);
-  expect((await trafficState(page, toggle.layer)).shown, `the SDK starts with ${toggle.layer} hidden`).toBe(false);
+  await expect(app.getByTestId(toggle.testId), `${toggle.testId} starts off`).toHaveAttribute("aria-pressed", "false");
+  expect((await trafficState(page, toggle.layer)).shown, `${toggle.layer} starts hidden`).toBe(false);
   // The app may still be framing its result; a zoom read mid-flight would be undone.
   await mapIdle(page);
   await zoomToLayer(page, toggle.layer);
@@ -211,7 +219,7 @@ export async function verifyTrafficToggle(page: Page, app: FrameLocator, toggle:
     if ((await trafficState(page, toggle.layer)).drawn === 0) {
       test.info().annotations.push({
         type: "nothing-in-view",
-        description: `${toggle.layer} had nothing in view, so only the SDK's state was checked`,
+        description: `${toggle.layer} had nothing in view, so only its layers' visibility was checked`,
       });
     }
     await switchTraffic(page, app, toggle, false);

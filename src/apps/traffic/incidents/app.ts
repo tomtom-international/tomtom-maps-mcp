@@ -200,10 +200,11 @@ function createLiveTrafficTimer(): void {
   if (!timerEl) {
     timerEl = document.createElement("div");
     timerEl.id = "live-traffic-timer";
+    timerEl.dataset.testid = "live-traffic-timer";
     timerEl.innerHTML = `
       <div class="live-indicator">
-        <span class="live-dot"></span>
-        <span class="live-label">Live Traffic</span>
+        <span class="live-dot" data-testid="live-traffic-dot"></span>
+        <span class="live-label" data-testid="live-traffic-label">Live Traffic</span>
         <span class="live-separator">\u00b7</span>
         <span class="live-time">Updated just now</span>
       </div>

@@ -53,7 +53,7 @@ async function appStatus(page: Page): Promise<unknown> {
 }
 
 async function expectMapDrawn(app: FrameLocator): Promise<void> {
-  await expect(app.locator("#sdk-map")).toHaveClass(/visible/, { timeout: 30_000 });
+  await expect(app.getByTestId("sdk-map")).toHaveClass(/visible/, { timeout: 30_000 });
   await expect(app.locator(".maplibregl-canvas")).toBeVisible();
 }
 
@@ -81,8 +81,8 @@ test.describe("A host that drops the result _meta (Cursor; ChatGPT from February
     await openHost(page, "drops-result-meta");
     const app = await runTool(page, "tomtom-locate-place");
 
-    await expect(app.locator("#ui-error-indicator")).toBeVisible({ timeout: 30_000 });
-    await expect(app.locator("#sdk-map")).toBeHidden();
+    await expect(app.getByTestId("ui-error-indicator")).toBeVisible({ timeout: 30_000 });
+    await expect(app.getByTestId("sdk-map")).toBeHidden();
   });
 
   test("tomtom-get-traffic for a named area draws, framed on the area its text reports", async ({

@@ -4,8 +4,10 @@
  */
 
 import {
+  type LightDark,
   type StandardStyleID,
   type TomTomMap,
+  TomTomMapError,
   TrafficFlowModule,
   type TrafficIncidentsModule,
 } from "@tomtom-org/maps-sdk/map";
@@ -13,7 +15,6 @@ import {
 declare global {
   interface Window {
     __e2e_ml?: unknown;
-    __e2e_traffic?: { flow?: TrafficFlowModule; incidents?: TrafficIncidentsModule };
   }
 }
 
@@ -30,7 +31,7 @@ interface MapControlsOptions {
   onThemeChange?: () => void;
 }
 
-const THEME_STYLES: Record<"light" | "dark", StandardStyleID> = {
+const THEME_STYLES: Record<LightDark, StandardStyleID> = {
   light: "streetLight",
   dark: "streetDark",
 };
@@ -51,27 +52,33 @@ export async function createMapControls(
     onThemeChange,
   }: MapControlsOptions = {}
 ): Promise<void> {
-  // Expose MapLibre map instance for E2E test automation (markers are canvas-rendered, not DOM),
-  // and the traffic modules the buttons switch, so tests can ask the SDK what is shown
+  // Expose MapLibre map instance for E2E test automation (markers are canvas-rendered, not DOM)
   window.__e2e_ml = map.mapLibreMap;
-  const e2eTraffic: NonNullable<Window["__e2e_traffic"]> = {};
-  window.__e2e_traffic = e2eTraffic;
 
   const container = document.createElement("div");
   container.className = "map-controls";
+  container.dataset.testid = "map-controls";
   container.setAttribute("data-position", position);
 
   if (showThemeToggle) {
-    let theme: "light" | "dark" = "light";
+    // Runs after the SDK's modules have restored themselves onto the new style, and not for a style that fails to load.
+    if (onThemeChange)
+      map.addStyleChangeHandler({ onStyleChanged: () => onThemeChange(), priority: 1 });
+    let theme = map.styleLightDarkTheme;
     const themeBtn = document.createElement("button");
     themeBtn.className = "map-control-btn theme-btn";
     themeBtn.title = "Toggle theme";
-    themeBtn.innerHTML = getSunIcon();
-    themeBtn.addEventListener("click", async () => {
-      const next = theme === "light" ? "dark" : "light";
-      if (!(await switchTheme(map, next, onThemeChange))) return;
-      theme = next;
+    themeBtn.dataset.testid = "map-theme-toggle";
+    const showTheme = () => {
+      themeBtn.dataset.theme = theme;
       themeBtn.innerHTML = theme === "light" ? getSunIcon() : getMoonIcon();
+    };
+    showTheme();
+    themeBtn.addEventListener("click", async () => {
+      const next: LightDark = theme === "light" ? "dark" : "light";
+      if (!(await switchTheme(map, next))) return;
+      theme = map.styleLightDarkTheme;
+      showTheme();
     });
     container.appendChild(themeBtn);
   }
@@ -80,10 +87,13 @@ export async function createMapControls(
     const trafficModule =
       externalTrafficModule ?? (await TrafficFlowModule.get(map, { visible: false }));
     trafficModule.setVisible(false);
-    e2eTraffic.flow = trafficModule;
     container.appendChild(
-      toggleButton("traffic-btn", "Toggle traffic flow", getTrafficIcon(), (visible) =>
-        trafficModule.setVisible(visible)
+      toggleButton(
+        "traffic-btn",
+        "map-traffic-flow-toggle",
+        "Toggle traffic flow",
+        getTrafficIcon(),
+        (visible) => trafficModule.setVisible(visible)
       )
     );
   }
@@ -94,10 +104,10 @@ export async function createMapControls(
       externalIncidentsModule.setIconsVisible(visible);
     };
     setIncidentsVisible(false);
-    e2eTraffic.incidents = externalIncidentsModule;
     container.appendChild(
       toggleButton(
         "incidents-btn",
+        "map-traffic-incidents-toggle",
         "Toggle traffic incidents",
         getIncidentsIcon(),
         setIncidentsVisible
@@ -113,19 +123,13 @@ export async function createMapControls(
  * Switches the map to a theme's style and reports whether it loaded. A style that fails to load leaves the
  * map on the old one, so the caller keeps the button as it was.
  */
-async function switchTheme(
-  map: TomTomMap,
-  theme: "light" | "dark",
-  onThemeChange: (() => void) | undefined
-): Promise<boolean> {
-  const onStyleLoad = onThemeChange && (() => onThemeChange());
-  if (onStyleLoad) map.mapLibreMap.once("style.load", onStyleLoad);
+async function switchTheme(map: TomTomMap, theme: LightDark): Promise<boolean> {
   try {
     await map.setStyle(THEME_STYLES[theme]);
     return true;
   } catch (error) {
-    if (onStyleLoad) map.mapLibreMap.off("style.load", onStyleLoad);
-    console.error(`The map could not switch to the ${theme} theme:`, error);
+    const code = error instanceof TomTomMapError ? ` (${error.code})` : "";
+    console.error(`The map could not switch to the ${theme} theme${code}:`, error);
     return false;
   }
 }
@@ -133,6 +137,7 @@ async function switchTheme(
 /** A button that starts off and flips `active` and the layer visibility on each click. */
 function toggleButton(
   className: string,
+  testId: string,
   title: string,
   icon: string,
   setVisible: (visible: boolean) => void
@@ -141,11 +146,14 @@ function toggleButton(
   const button = document.createElement("button");
   button.className = `map-control-btn ${className}`;
   button.title = title;
+  button.dataset.testid = testId;
+  button.setAttribute("aria-pressed", "false");
   button.innerHTML = icon;
   button.addEventListener("click", () => {
     visible = !visible;
     setVisible(visible);
     button.classList.toggle("active", visible);
+    button.setAttribute("aria-pressed", String(visible));
   });
   return button;
 }
