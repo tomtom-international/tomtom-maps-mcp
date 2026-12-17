@@ -183,13 +183,13 @@ function buildPopupHtml(props: Record<string, unknown>): string {
     .filter(Boolean)
     .join(", ");
 
-  let html = `<div class="poi-popup">`;
+  let html = `<div class="poi-popup" data-testid="poi-popup">`;
 
   if (categories) {
     html += `<div class="poi-category">${escapeHtml(categories)}</div>`;
   }
 
-  html += `<h3 class="poi-name">${escapeHtml(name)}</h3>`;
+  html += `<h3 class="poi-name" data-testid="poi-name">${escapeHtml(name)}</h3>`;
 
   if (streetAddress || cityLine) {
     html += `<div class="poi-address">`;
