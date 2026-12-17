@@ -15,7 +15,15 @@
  */
 
 import { test, expect } from "./fixtures/servers";
-import type { Frame, FrameLocator, Page } from "@playwright/test";
+import type { FrameLocator, Page } from "@playwright/test";
+import type { MapGeoJSONFeature } from "maplibre-gl";
+import {
+  appGeometryTypes,
+  type E2eWindow,
+  innerAppFrame,
+  verifyThemeToggle,
+  verifyTrafficToggle,
+} from "./fixtures/mapControls";
 
 /**
  * Per-tool tests: verify map renders, controls work, tooltips/popups appear,
@@ -39,6 +47,10 @@ interface ToolDef {
   appChecks?: string[];
   /** Whether traffic toggle should be present (default: true). */
   hasTraffic?: boolean;
+  /** False when the app's view may have no traffic flow, as a world map does: it is then drawn only if found. */
+  flowInView?: boolean;
+  /** Whether the app has a traffic incidents toggle. */
+  hasIncidents?: boolean;
   /** Popup to verify after clicking the canvas center. */
   popupCheck?: PopupCheck;
   /** Input to run instead of the tool's example in `ui/src/index.tsx`, which `replaces` matches. */
@@ -84,14 +96,15 @@ const TOOLS: ToolDef[] = [
     } },
   // Routing (waypoints have no popup handlers — skip popup check)
   { name: "tomtom-plan-route", description: "plan-route: renders route on map with waypoint markers",
-    contentCheck: "featurecollection" },
+    contentCheck: "featurecollection", drawn: ["LineString"] },
   // Traffic
   { name: "tomtom-get-traffic", description: "get-traffic: renders live traffic flow with auto-opened incident popup",
     contentCheck: "incidents", appChecks: ["#live-traffic-timer", ".live-dot", ".live-label"] },
   // Map & Viz
-  { name: "tomtom-dynamic-map", description: "dynamic-map: renders marker at Amsterdam, shows popup on click" },
+  { name: "tomtom-dynamic-map", description: "dynamic-map: renders marker at Amsterdam, shows popup on click",
+    hasIncidents: true },
   { name: "tomtom-data-viz", description: "data-viz: renders data visualization with title overlay",
-    appChecks: ["#viz-title-overlay"] },
+    appChecks: ["#viz-title-overlay"], flowInView: false, drawn: ["Point"] },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -125,18 +138,11 @@ async function runToolWithUI(
   return getAppFrame(page);
 }
 
-/** Verify common map elements: canvas, controls, theme toggle interactivity. */
+/** Verify common map elements: canvas, controls, and the app's own DOM. */
 async function verifyMapRendered(app: FrameLocator, tool: ToolDef) {
   await expect(app.locator("#sdk-map")).toHaveClass(/visible/, { timeout: 30_000 });
   await expect(app.locator(".maplibregl-canvas")).toBeVisible();
   await expect(app.locator(".map-controls")).toBeVisible();
-
-  // Theme toggle is interactive
-  const themeBtn = app.locator(".map-control-btn.theme-btn");
-  await expect(themeBtn).toBeVisible();
-  await themeBtn.click();
-
-  // Traffic toggle where applicable
   if (tool.hasTraffic !== false) {
     await expect(app.locator(".map-control-btn.traffic-btn")).toBeVisible();
   }
@@ -149,33 +155,34 @@ async function verifyMapRendered(app: FrameLocator, tool: ToolDef) {
   }
 }
 
-/** The inner app frame, which the sandbox creates with doc.write, so its URL is about:blank. */
-async function innerAppFrame(page: Page): Promise<Frame> {
-  for (let i = 0; i < 60; i++) {
-    const appFrame = page.frames().find(
-      (f) => f !== page.mainFrame() && (f.url() === "about:blank" || f.url() === "about:srcdoc"),
-    );
-    if (appFrame) return appFrame;
-    await page.waitForTimeout(500);
+/** What each map control does, checked once the app has drawn and framed its result. */
+async function verifyMapControls(page: Page, app: FrameLocator, tool: ToolDef) {
+  if (tool.hasTraffic !== false) {
+    await verifyTrafficToggle(page, app, {
+      selector: ".map-control-btn.traffic-btn",
+      layer: "flow",
+      requireDrawn: tool.flowInView !== false,
+    });
   }
-  throw new Error("Could not find the inner app frame");
+  if (tool.hasIncidents) {
+    await verifyTrafficToggle(page, app, {
+      selector: ".map-control-btn.incidents-btn",
+      layer: "incidents",
+      requireDrawn: false,
+    });
+  }
+  const baselinePrefix = tool.description.split(":")[0].replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+  await verifyThemeToggle(page, app, baselinePrefix);
 }
 
 /** Wait until the app's own GeoJSON layers render each geometry type, a Multi- variant included. */
 async function verifyDrawn(page: Page, types: string[]) {
-  const appFrame = await innerAppFrame(page);
-  await appFrame.waitForFunction((wanted) => {
-    const ml = (window as any).__e2e_ml;
-    if (!ml || ml.isMoving()) return false;
-    const style = ml.getStyle();
-    const layers = style.layers
-      .filter((l: any) => l.source && style.sources[l.source]?.type === "geojson")
-      .map((l: any) => l.id);
-    const rendered = new Set(
-      ml.queryRenderedFeatures(undefined, { layers }).map((f: any) => f.geometry?.type),
-    );
-    return wanted.every((type: string) => rendered.has(type) || rendered.has(`Multi${type}`));
-  }, types, { timeout: 30_000 });
+  await expect
+    .poll(async () => {
+      const rendered = await appGeometryTypes(page);
+      return types.filter((type) => !rendered.includes(type) && !rendered.includes(`Multi${type}`));
+    }, { message: "geometry types the app's layers do not draw yet", timeout: 30_000 })
+    .toEqual([]);
 }
 
 /** Fire a synthetic MapLibre click on a marker feature, verify popup appears. */
@@ -186,26 +193,29 @@ async function verifyMarkerPopup(app: FrameLocator, page: Page, popupCheck: Popu
   // This bypasses canvas clicking (which is unreliable for icon-anchored pins)
   // and instead uses MapLibre's internal event system directly.
   const clicked = await appFrame.waitForFunction(() => {
-    const ml = (window as any).__e2e_ml;
+    const ml = (window as E2eWindow).__e2e_ml;
     if (!ml || ml.isMoving()) return false;
 
     // Only the place pins open the POI popup: the SDK's places-<n> symbol layers, not route
     // markers, cluster badges or connection lines, which live results can render on top
     const style = ml.getStyle();
     const placeLayerIds = style.layers
-      .filter((l: any) => l.type === "symbol" && /^places-\d+/.test(l.source ?? ""))
-      .map((l: any) => l.id);
+      .filter((layer) => layer.type === "symbol" && /^places-\d+/.test(layer.source))
+      .map((layer) => layer.id);
 
     if (!placeLayerIds.length) return false;
 
-    const isPin = (f: any) => f.geometry?.type === "Point" && !f.properties?.cluster;
-    const pins = ml.queryRenderedFeatures(undefined, { layers: placeLayerIds }).filter(isPin);
+    const isPin = (feature: MapGeoJSONFeature) =>
+      feature.geometry.type === "Point" && !feature.properties?.cluster;
+    const pins = ml.queryRenderedFeatures({ layers: placeLayerIds }).filter(isPin);
     const canvas = ml.getCanvas();
 
     // A pin's icon sits above its coordinate, so the coordinate itself is the edge of its hit
     // box: click a few pixels up into the icon, at the first spot MapLibre reports a pin under
     for (const pin of pins) {
-      const anchor = ml.project(pin.geometry.coordinates);
+      if (pin.geometry.type !== "Point") continue;
+      const [lng, lat] = pin.geometry.coordinates;
+      const anchor = ml.project({ lng, lat });
       for (const rise of [8, 16, 0]) {
         const point = { x: anchor.x, y: anchor.y - rise };
         const onCanvas =
@@ -306,6 +316,8 @@ test.describe.serial("Tools — show_ui: true", () => {
       } else if (tool.name === "tomtom-dynamic-map") {
         await verifyDynamicMapPopup(app);
       }
+
+      await verifyMapControls(page, app, tool);
 
       await verifyJsonResult(page, tool);
     });
