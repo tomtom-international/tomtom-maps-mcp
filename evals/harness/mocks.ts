@@ -38,12 +38,6 @@ export const SPECIFIC_MOCKS: Record<string, unknown> = {
     features: [place("Dam Square", 4.8932, 52.3731)],
     ...shown("tomtom-locate-place"),
   },
-  "tomtom-reverse-geocode": {
-    type: "Feature",
-    geometry: { type: "Point", coordinates: [4.8994, 52.3791] },
-    properties: { address: { freeformAddress: "Nieuwmarkt 1, Amsterdam" } },
-    ...shown("tomtom-reverse-geocode"),
-  },
   "tomtom-discover-places": {
     type: "FeatureCollection",
     features: [place("Trattoria Vasso", 4.8845, 52.3663), place("Toscanini", 4.8836, 52.3782)],

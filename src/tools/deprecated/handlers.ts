@@ -26,6 +26,7 @@ import type {
   GeocodeSearchParams,
   NearbySearchParams,
   PoiSearchParams,
+  ReverseGeocodeSearchParams,
   RoutingParams,
   SearchAlongRouteParams,
   TrafficParams,
@@ -36,6 +37,7 @@ import {
   fuzzySearch,
   geocodeAddress,
   poiSearch,
+  reverseGeocode,
   type SearchAlongRouteResult,
   searchAlongRoute,
   searchEVStations,
@@ -54,6 +56,7 @@ import {
   buildToolResponse,
   capTrafficIncidents,
   MAP_RENDERING_SECTIONS,
+  trimSearchResponse as trimReverseGeocodeResponse,
   trimRoutingResponse,
   trimTrafficResponse,
 } from "../shared/response-trimmer";
@@ -248,6 +251,22 @@ export async function trafficHandler(params: TrafficParams): Promise<ToolRespons
         geometry: incidentFeatures,
       }
     );
+  } catch (error: unknown) {
+    return buildErrorResponse(error);
+  }
+}
+
+export async function reverseGeocodeHandler(
+  params: ReverseGeocodeSearchParams
+): Promise<ToolResponse> {
+  const { position, show_ui = false, response_detail = "compact", ...options } = params;
+  logger.debug({ lng: position[0], lat: position[1] }, "Reverse geocoding");
+  try {
+    const result = await reverseGeocode(position, options);
+    return await buildToolResponse(result, trimReverseGeocodeResponse, {
+      showUI: show_ui,
+      responseDetail: response_detail,
+    });
   } catch (error: unknown) {
     return buildErrorResponse(error);
   }

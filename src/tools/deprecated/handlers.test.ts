@@ -17,6 +17,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   GeocodeSearchParams,
+  ReverseGeocodeSearchParams,
   RoutingParams,
   TrafficParams,
 } from "../../schemas/deprecated/deprecatedSchemas";
@@ -27,6 +28,7 @@ import { withRecordedOutcome } from "../shared/tool-call-outcome";
 const mocks = vi.hoisted(() => ({
   searchService: {
     geocodeAddress: vi.fn(),
+    reverseGeocode: vi.fn(),
     fuzzySearch: vi.fn(),
     poiSearch: vi.fn(),
     searchNearby: vi.fn(),
@@ -56,6 +58,7 @@ const {
   geocodeHandler,
   nearbySearchHandler,
   poiSearchHandler,
+  reverseGeocodeHandler,
   routingHandler,
   searchAlongRouteHandler,
   trafficHandler,
@@ -425,5 +428,28 @@ describe("trafficHandler", () => {
     expect(response.isError).toBe(true);
     expect(response.content[0].text).toContain("fail");
     expect(outcome).toMatchObject({ outcome: "tool_error", errorKind: "UnknownError" });
+  });
+});
+
+describe("reverseGeocodeHandler", () => {
+  it("returns the address at the coordinates", async () => {
+    mocks.searchService.reverseGeocode.mockResolvedValue({
+      summary: { queryTime: 1, numResults: 1 },
+      addresses: [{ address: { freeformAddress: "Dam Square" }, position: "52.37,4.89" }],
+    });
+    const response = await reverseGeocodeHandler({
+      position: [4.89, 52.37],
+    } as unknown as ReverseGeocodeSearchParams);
+    expect(mocks.searchService.reverseGeocode).toHaveBeenCalledWith([4.89, 52.37], {});
+    expect(response.content[0].text).toContain("Dam Square");
+  });
+
+  it("answers an error from reverseGeocode", async () => {
+    mocks.searchService.reverseGeocode.mockRejectedValue(new Error("fail"));
+    const response = await reverseGeocodeHandler({
+      position: [0, 0],
+    } as unknown as ReverseGeocodeSearchParams);
+    expect(response.isError).toBe(true);
+    expect(response.content[0].text).toContain("fail");
   });
 });

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { connectorTypes } from "@tomtom-org/maps-sdk/core";
+import { connectorTypes, geographyTypes, geopoliticalViews } from "@tomtom-org/maps-sdk/core";
 import { z } from "zod";
 import { coordinateSchema } from "../routing/common";
 import {
@@ -181,20 +181,49 @@ export type DiscoverPlacesParams = z.input<z.ZodObject<typeof tomtomDiscoverPlac
 export const tomtomLocatePlaceSchema = {
   query: z
     .string()
+    .optional()
     .describe(
       "The place to locate — a single named place, address or landmark. Say where in the query " +
-        'itself when several places share the name: "Dam Square, Amsterdam".'
+        'itself when several places share the name: "Dam Square, Amsterdam". Not with `position`.'
+    ),
+  position: coordinateSchema
+    .optional()
+    .describe(
+      "The point to name, as [longitude, latitude] — longitude FIRST, so 52.3791, 4.8994 in " +
+        "Amsterdam is [4.8994, 52.3791]. Returns the address, street, postcode, municipality and " +
+        "country at that point. Not with `query` or `where`."
     ),
   where: whereSchemaFor((): readonly string[] => Object.keys(tomtomLocatePlaceSchema))
     .optional()
     .describe(
-      "Optional scope. OMIT for a uniquely-named place anywhere (the default, and correct for " +
-        "landmarks, cities and airports). Use `nearby` to disambiguate same-named places, or " +
-        "`within` to hard-restrict to a known area."
+      "Optional scope for `query`. OMIT for a uniquely-named place anywhere (the default, and " +
+        "correct for landmarks, cities and airports). Use `nearby` to disambiguate same-named " +
+        "places, or `within` to hard-restrict to a known area."
     ),
+  radiusMeters: z
+    .number()
+    .positive()
+    .optional()
+    .describe("With `position`: how far from it the address may be, in metres (default 100)."),
+  entityType: z
+    .string()
+    .optional()
+    .describe(
+      "With `position`: name the area containing it instead of the address, comma-separated: " +
+        `${geographyTypes.join(", ")}. "Municipality" names the city it is in.`
+    ),
+  language: z
+    .string()
+    .optional()
+    .describe("With `position`: IETF language tag for the address, e.g. 'fr-FR'."),
+  view: z
+    .enum(geopoliticalViews)
+    .optional()
+    .describe("With `position`: geopolitical view for disputed territories."),
   response_detail: geometryResponseDetailSchema.describe(
     `${geometryResponseDetailSchema.description} With 'geometry', a city, district or ` +
-      "neighbourhood comes with its BOUNDARY POLYGON; a place without one comes with its point."
+      "neighbourhood comes with its BOUNDARY POLYGON; a place without one, or a `position`, " +
+      "comes with its point."
   ),
   ...uiVisibilityParam,
 };

@@ -254,8 +254,7 @@ These guides help you integrate the MCP server with your tools and environments:
 | Tool | Description | Documentation |
 |------|-------------|---------------|
 | `tomtom-discover-places` | Find places anywhere, in an area, or near a point or several at once — one tool with a `where` scope (`within` / `nearby` / `alongRoute` / `maxDetour` / `global`), natural-language category and charger filters, places along a drive or part of one (a country, the motorways, the last few kilometres) in route order or by detour, and whether each place is open now, with its hours for the next seven days | https://developer.tomtom.com/search-api/documentation/tomtom-orbis-maps/search-service/fuzzy-search |
-| `tomtom-locate-place` | Resolve one named place or address to coordinates, optionally with its boundary polygon | https://developer.tomtom.com/geocoding-api/documentation/tomtom-orbis-maps/geocode |
-| `tomtom-reverse-geocode` | Reverse geocoding: coordinates → address | https://developer.tomtom.com/reverse-geocoding-api/documentation/tomtom-orbis-maps/v2/reverse-geocode |
+| `tomtom-locate-place` | Resolve one named place or address to coordinates, optionally with its boundary polygon, or name the address, city or country at a coordinate | https://developer.tomtom.com/geocoding-api/documentation/tomtom-orbis-maps/geocode, https://developer.tomtom.com/reverse-geocoding-api/documentation/tomtom-orbis-maps/v2/reverse-geocode |
 | `tomtom-poi-categories` | Browse POI category codes (optional — `tomtom-discover-places` resolves natural language itself) | https://developer.tomtom.com/search-api/documentation/tomtom-orbis-maps/poi-categories-service/poi-categories |
 | `tomtom-plan-route` | Route through an ordered list of locations, each given by name or coordinates, with the roads, countries, speed limits, turns, curves, turn-by-turn directions, the delay against usual traffic, and differences between alternatives | https://developer.tomtom.com/routing-api/documentation/tomtom-orbis-maps/calculate-route |
 | `tomtom-get-traffic` | Traffic incidents in a named area, a bounding box, a radius around a place, or a corridor along a drive or part of one, given in `where`, with counts by category and road | https://developer.tomtom.com/traffic-api/documentation/tomtom-orbis-maps/incident-details |
@@ -264,7 +263,7 @@ These guides help you integrate the MCP server with your tools and environments:
 
 ### Deprecated tools
 
-These tools were replaced in 1.7.0. They aren't listed, so a model doesn't see them, but a call that names one still takes its 1.6.16 inputs and returns its 1.6.16 result, so an integration that hasn't moved to the new tools yet keeps working. The one difference: `tomtom-traffic`'s `incidentSummary` has the current, larger format. Move to the new tools: these will be removed in a later major release.
+These tools were replaced in 1.7.0 and the release after it. They aren't listed, so a model doesn't see them, but a call that names one still takes the inputs and returns the result of the last release that listed it (1.6.16, and 1.7.1 for `tomtom-reverse-geocode`), so an integration that hasn't moved to the new tools yet keeps working. The one difference: `tomtom-traffic`'s `incidentSummary` has the current, larger format. Move to the new tools: these will be removed in a later major release.
 
 | Tool | Use instead |
 |------|-------------|
@@ -275,6 +274,7 @@ These tools were replaced in 1.7.0. They aren't listed, so a model doesn't see t
 | `tomtom-ev-search` | `tomtom-discover-places` |
 | `tomtom-search-along-route` | `tomtom-discover-places` |
 | `tomtom-geocode` | `tomtom-locate-place` |
+| `tomtom-reverse-geocode` | `tomtom-locate-place`, with `position` instead of `query` |
 | `tomtom-routing` | `tomtom-plan-route` |
 | `tomtom-traffic` | `tomtom-get-traffic` |
 

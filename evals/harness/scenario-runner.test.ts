@@ -75,7 +75,6 @@ const modelCalling = (toolName?: string, input: unknown = {}) => {
 };
 
 const DAM_SQUARE = { query: "Dam Square", queryAs: "place" };
-const POINT = { position: [4.8932, 52.3731] };
 
 beforeEach(() => {
   recorded.records = [];
@@ -148,16 +147,16 @@ describe("createToolScenarioRunner", () => {
   it("drops argument checks on the legacy surface, scoring the tool alone", async () => {
     surface.value = "legacy";
     const run = createToolScenarioRunner([
-      { id: "model", model: modelCalling("tomtom-reverse-geocode", POINT) },
+      { id: "model", model: modelCalling("tomtom-poi-categories", { filters: ["cafe"] }) },
     ]);
     const outcome = await run({
-      prompt: "What is at 52.3731, 4.8932?",
-      expectedTool: "tomtom-reverse-geocode",
-      expectedArgs: { "tomtom-reverse-geocode": () => "never satisfied" },
+      prompt: "Which category is a cafe?",
+      expectedTool: "tomtom-poi-categories",
+      expectedArgs: { "tomtom-poi-categories": () => "never satisfied" },
     });
 
     expect(outcome.success).toBe(true);
-    expect(recorded.records[0]?.accepted).toEqual(["tomtom-reverse-geocode"]);
+    expect(recorded.records[0]?.accepted).toEqual(["tomtom-poi-categories"]);
   });
 
   it("skips, as passed and flagged, a tool the legacy surface had no counterpart for", async () => {

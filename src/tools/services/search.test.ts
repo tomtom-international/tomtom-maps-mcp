@@ -15,11 +15,9 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReverseGeocodeSearchParams } from "../../schemas/search/searchSchema";
-import { UnavailableError } from "../../types/types";
 
 const mocks = vi.hoisted(() => ({
-  searchService: { reverseGeocode: vi.fn(), fetchPOICategories: vi.fn() },
+  searchService: { fetchPOICategories: vi.fn() },
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
@@ -27,44 +25,7 @@ vi.mock("../../services/search/searchService", () => mocks.searchService);
 vi.mock("../../utils/logger", () => ({ logger: mocks.logger }));
 
 // Import after mocking
-const { reverseGeocodeHandler, poiCategoriesHandler } = await import("./search");
-
-describe("reverseGeocodeHandler", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("should return reverse geocoded result for valid coordinates", async () => {
-    const fakeResult = {
-      summary: { queryTime: 1, numResults: 1 },
-      addresses: [{ address: { freeformAddress: "Dam Square" }, position: "52.37,4.89" }],
-    };
-    mocks.searchService.reverseGeocode.mockResolvedValue(fakeResult);
-    // The handler uses position as [lng, lat] array
-    const response = await reverseGeocodeHandler({
-      position: [4.89, 52.37] as const,
-      // `ReverseGeocodeSearchParams` is the post-defaults (z.infer) type, so
-      // show_ui reads as required even though the schema defaults it.
-    } as unknown as ReverseGeocodeSearchParams);
-    expect(mocks.searchService.reverseGeocode).toHaveBeenCalled();
-    expect(response.content[0].text).toContain("Dam Square");
-  });
-
-  it("should handle errors from reverseGeocode", async () => {
-    mocks.searchService.reverseGeocode.mockRejectedValue(
-      new UnavailableError(
-        "The TomTom service is unavailable right now: retry later.",
-        {},
-        { upstream: "tomtom-reverse-geocoding" }
-      )
-    );
-    const response = await reverseGeocodeHandler({
-      position: [0, 0],
-    } as ReverseGeocodeSearchParams);
-    expect(response.isError).toBe(true);
-    expect(response.content[0].text).toContain("unavailable right now");
-  });
-});
+const { poiCategoriesHandler } = await import("./search");
 
 describe("poiCategoriesHandler", () => {
   beforeEach(() => {

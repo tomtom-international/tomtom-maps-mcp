@@ -90,30 +90,6 @@ export const CONTRACT_CHANGES: ReadonlyMap<string, ContractChange> = new Map([
     },
   ],
   [
-    "tomtom-reverse-geocode",
-    {
-      lastRelease: "1.6.11",
-      triggers: removed(
-        "limit",
-        "countries",
-        "extendedPostalCodesFor",
-        "mapcodes",
-        "timeZone",
-        "returnMatchType",
-        "returnSpeedLimit",
-        "allowFreeformNewLine",
-        "returnRoadClass",
-        "callback",
-        "filter"
-      ),
-      message:
-        "tomtom-reverse-geocode no longer takes limit, countries, extendedPostalCodesFor, mapcodes, timeZone, " +
-        "returnMatchType, returnSpeedLimit, allowFreeformNewLine, returnRoadClass, callback or filter, and none of " +
-        "them has a counterpart. Addresses no longer carry buildingNumber, street, streetNameAndNumber, routeNumbers " +
-        "or localName, and neighbourhood is neighborhood.",
-    },
-  ],
-  [
     "tomtom-ev-search",
     {
       lastRelease: "1.6.11",
@@ -181,6 +157,30 @@ export const CONTRACT_CHANGES: ReadonlyMap<string, ContractChange> = new Map([
         "comma-separated string of codes, and timeValidityFilter takes a list, present or future, instead of a " +
         "comma-separated string. fields was removed: the response fields are fixed. Compact incidents use category " +
         "and magnitudeOfDelay names, lengthInMeters and delayInSeconds, instead of iconCategory codes and length and delay.",
+    },
+  ],
+  [
+    "tomtom-reverse-geocode",
+    {
+      lastRelease: "1.6.11",
+      triggers: removed(
+        "limit",
+        "countries",
+        "extendedPostalCodesFor",
+        "mapcodes",
+        "timeZone",
+        "returnMatchType",
+        "returnSpeedLimit",
+        "allowFreeformNewLine",
+        "returnRoadClass",
+        "callback",
+        "filter"
+      ),
+      message:
+        "tomtom-reverse-geocode no longer takes limit, countries, extendedPostalCodesFor, mapcodes, timeZone, " +
+        "returnMatchType, returnSpeedLimit, allowFreeformNewLine, returnRoadClass, callback or filter, and none of " +
+        "them has a counterpart. Addresses no longer carry buildingNumber, street, streetNameAndNumber, routeNumbers " +
+        "or localName, and neighbourhood is neighborhood.",
     },
   ],
   [

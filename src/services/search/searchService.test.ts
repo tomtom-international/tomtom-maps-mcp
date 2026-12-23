@@ -101,7 +101,7 @@ describe("Search SDK Service", () => {
 
   it("should reverse geocode with options", async () => {
     const result = (await reverseGeocode([4.89707, 52.377956], {
-      radius: 200,
+      radiusMeters: 200,
       language: "nl-NL",
     })) as ReverseGeocodingResponse;
 

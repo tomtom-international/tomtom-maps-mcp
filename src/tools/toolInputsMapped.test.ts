@@ -22,7 +22,6 @@ import type {
   DiscoverPlacesParams,
   LocatePlaceParams,
 } from "../schemas/search/discoverPlacesSchema";
-import type { ReverseGeocodeSearchParams } from "../schemas/search/searchSchema";
 import type { GetTrafficParams } from "../schemas/traffic/trafficSchema";
 import type { RouteOptions as DeprecatedRouteOptions } from "../services/deprecated/routingService";
 import type * as DeprecatedSearch from "../services/deprecated/searchService";
@@ -51,12 +50,6 @@ type Unmapped<Schema, Options, Handled extends PropertyKey = never> = Exclude<
 >;
 
 describe("every tool input is mapped", () => {
-  it("reverse geocode", () => {
-    expectTypeOf<
-      Unmapped<ReverseGeocodeSearchParams, ReverseGeocodeOptions, "position">
-    >().toBeNever();
-  });
-
   it("plan route", () => {
     // The handler plans extra routes for these, reverse-geocodes the checkpoints and lists the
     // guidance as directions.
@@ -89,8 +82,14 @@ describe("every tool input is mapped", () => {
   });
 
   it("locate place", () => {
-    // The handler resolves `where` to a scope.
-    expectTypeOf<Unmapped<LocatePlaceParams, LookupOptions, "query" | "where">>().toBeNever();
+    // The handler resolves `where` to a scope, and reverse geocodes a `position`.
+    expectTypeOf<
+      Unmapped<
+        LocatePlaceParams,
+        LookupOptions & ReverseGeocodeOptions,
+        "query" | "where" | "position"
+      >
+    >().toBeNever();
   });
 
   it("deprecated tools", () => {
@@ -114,6 +113,13 @@ describe("every tool input is mapped", () => {
     >().toBeNever();
     expectTypeOf<
       Unmapped<Deprecated.SearchAlongRouteParams, DeprecatedSearch.SearchAlongRouteOptions>
+    >().toBeNever();
+    expectTypeOf<
+      Unmapped<
+        Deprecated.ReverseGeocodeSearchParams,
+        DeprecatedSearch.ReverseGeocodeOptions,
+        "position"
+      >
     >().toBeNever();
     expectTypeOf<
       Unmapped<Deprecated.RoutingParams, DeprecatedRouteOptions, "locations">

@@ -20,7 +20,7 @@ A tool that another tool replaces goes through three stages before its name stop
 2. **Hidden.** The row adds `hidden: true`. `leaveHiddenToolsUnlisted` (`src/tools/hiddenTools.ts`) leaves the tool out of `tools/list`, so a model no longer sees it. A call that names it still runs it, with its own inputs and result.
 3. **Retired**, in a later major release. The row and the tool's code go, and its name moves to `RETIRED_TOOLS` ([ADR 0010](0010-retired-tool-names-answer.md)).
 
-A tool can skip the deprecated stage and start hidden, when listing it would cost more than it saves. The nine tools 1.7.0 replaced start hidden, with their 1.6.16 code frozen under `src/{tools,services,schemas}/deprecated/`, so retiring them deletes those folders whole.
+A tool can skip the deprecated stage and start hidden, when listing it would cost more than it saves. The nine tools 1.7.0 replaced start hidden, with their 1.6.16 code frozen under `src/{tools,services,schemas}/deprecated/`, so retiring them deletes those folders whole. `tomtom-reverse-geocode`, which `tomtom-locate-place` replaced after 1.7.1, joins them with its 1.7.1 code.
 
 A tool that can no longer run, because the API behind it is gone or refuses the key, has nothing to keep callable. It goes straight to `RETIRED_TOOLS`.
 

@@ -139,7 +139,6 @@ describeRegistryScenarios("search tool selection", [
   // The two search tools are each other's only plausible confusion.
   { tool: "tomtom-discover-places", acceptedAlternatives: ["tomtom-poi-categories"] },
   { tool: "tomtom-locate-place", acceptedAlternatives: ["tomtom-discover-places"] },
-  { tool: "tomtom-reverse-geocode" },
   { tool: "tomtom-poi-categories" },
 ]);
 

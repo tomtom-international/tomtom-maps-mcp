@@ -40,8 +40,9 @@ const SAMPLES: ToolArguments = {
   view: "IN",
   position: [4.95, 52.35],
   radius: 2500,
-  poiCategories: ["RESTAURANT"],
+  radiusMeters: 2500,
   heading: 90,
+  poiCategories: ["RESTAURANT"],
   entityType: "Municipality",
   filters: ["CAFE"],
   routeType: "short",
@@ -108,6 +109,9 @@ interface Companion {
   extra?: ToolArguments;
   value?: unknown;
 }
+/** A locate-place call naming a point, which its reverse geocoding inputs need instead of a query. */
+const AT_POSITION: Companion = { with: { query: undefined, position: AMSTERDAM } };
+
 const COMPANIONS: Record<string, Companion> = {
   "tomtom-get-traffic.where": {
     value: { mode: "within", boundingBox: [4.85, 52.32, 4.95, 52.38] },
@@ -130,6 +134,11 @@ const COMPANIONS: Record<string, Companion> = {
   "tomtom-geocode.radius": { with: { position: AMSTERDAM } },
   "tomtom-fuzzy-search.radius": { with: { position: AMSTERDAM } },
   "tomtom-poi-search.radius": { with: { position: AMSTERDAM } },
+  "tomtom-locate-place.position": { drop: ["query"] },
+  "tomtom-locate-place.radiusMeters": AT_POSITION,
+  "tomtom-locate-place.entityType": AT_POSITION,
+  "tomtom-locate-place.language": AT_POSITION,
+  "tomtom-locate-place.view": AT_POSITION,
 };
 
 const BOX = [4.85, 52.32, 4.95, 52.38];
