@@ -21,6 +21,7 @@ import {
   fuzzySearch,
   geocodeAddress,
   poiSearch,
+  reverseGeocode,
   searchAlongRoute,
   searchEVStations,
   searchInArea,
@@ -204,6 +205,23 @@ describe("deprecated search service request parameters", () => {
         query: "fuel",
       })
     ).rejects.toThrow(NotFoundError);
+  });
+
+  it("sends the reverse geocode radius, heading and view", async () => {
+    const url = await lastRequest(() =>
+      reverseGeocode([4.89707, 52.377956], { radius: 250, heading: 90, view: "IN" })
+    );
+
+    expect(url.searchParams.get("radiusInMeters")).toBe("250");
+    expect(url.searchParams.get("vehicleHeadingInDegrees")).toBe("90");
+    expect(url.searchParams.get("geopoliticalView")).toBe("IN");
+  });
+
+  it("rejects a reverse geocode entityType with heading, which it ignores", async () => {
+    await expect(
+      reverseGeocode([4.89707, 52.377956], { entityType: "Municipality", heading: 90 })
+    ).rejects.toThrow("entityType ignores heading");
+    expect(requests).toHaveLength(0);
   });
 });
 

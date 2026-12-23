@@ -41,6 +41,7 @@ const SAMPLES: ToolArguments = {
   position: [4.95, 52.35],
   radius: 2500,
   radiusMeters: 2500,
+  heading: 90,
   poiCategories: ["RESTAURANT"],
   entityType: "Municipality",
   filters: ["CAFE"],

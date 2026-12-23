@@ -38,12 +38,7 @@
 import { TOOL_ENTRIES } from "../../src/tools/tool-registry";
 
 /** Tools the legacy release listed under the names the current one still uses. */
-const KEPT_NAMES = [
-  "tomtom-reverse-geocode",
-  "tomtom-poi-categories",
-  "tomtom-dynamic-map",
-  "tomtom-data-viz",
-] as const;
+const KEPT_NAMES = ["tomtom-poi-categories", "tomtom-dynamic-map", "tomtom-data-viz"] as const;
 
 /** Current tools the legacy release had no counterpart for. */
 const NEW_TOOLS: readonly string[] = [];

@@ -115,6 +115,13 @@ describe("every tool input is mapped", () => {
       Unmapped<Deprecated.SearchAlongRouteParams, DeprecatedSearch.SearchAlongRouteOptions>
     >().toBeNever();
     expectTypeOf<
+      Unmapped<
+        Deprecated.ReverseGeocodeSearchParams,
+        DeprecatedSearch.ReverseGeocodeOptions,
+        "position"
+      >
+    >().toBeNever();
+    expectTypeOf<
       Unmapped<Deprecated.RoutingParams, DeprecatedRouteOptions, "locations">
     >().toBeNever();
     expectTypeOf<

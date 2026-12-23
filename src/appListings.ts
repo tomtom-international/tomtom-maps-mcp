@@ -47,6 +47,7 @@ export const HIDDEN_TOOLS = [
   "tomtom-geocode",
   "tomtom-nearby",
   "tomtom-poi-search",
+  "tomtom-reverse-geocode",
   "tomtom-routing",
   "tomtom-search-along-route",
   "tomtom-traffic",

@@ -28,7 +28,8 @@ export const API_TOOLS: Record<string, ToolArguments> = {
   "tomtom-poi-categories": {},
   "tomtom-plan-route": { locations: [{ position: AMSTERDAM }, { position: UTRECHT }] },
   "tomtom-get-traffic": { where: { mode: "within", boundingBox: [4.8, 52.3, 4.95, 52.4] } },
-  // Deprecated: their 1.6.16 contracts.
+  // Deprecated: their 1.6.16 contracts, and for tomtom-reverse-geocode its 1.7.1 one.
+  "tomtom-reverse-geocode": { position: AMSTERDAM },
   "tomtom-geocode": { query: "Amsterdam" },
   "tomtom-fuzzy-search": { query: "coffee" },
   "tomtom-poi-search": { query: "coffee" },

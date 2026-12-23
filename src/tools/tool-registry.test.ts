@@ -122,7 +122,7 @@ describe("getDefaultToolPrompts", () => {
 describe("deprecated tools", () => {
   const deprecated = TOOL_ENTRIES.filter((entry) => entry.deprecated);
 
-  it("keeps the tools release 1.7.0 replaced, until their replacements are offered everywhere", () => {
+  it("keeps the tools a release replaced, until their replacements are offered everywhere", () => {
     expect(deprecated.map((entry) => entry.name).sort()).toEqual([
       "tomtom-area-search",
       "tomtom-ev-search",
@@ -130,6 +130,7 @@ describe("deprecated tools", () => {
       "tomtom-geocode",
       "tomtom-nearby",
       "tomtom-poi-search",
+      "tomtom-reverse-geocode",
       "tomtom-routing",
       "tomtom-search-along-route",
       "tomtom-traffic",

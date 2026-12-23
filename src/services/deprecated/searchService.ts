@@ -37,9 +37,12 @@ import {
   geocode,
   type PlaceFilters,
   type RelatedPoisRequest,
+  type ReverseGeocodingParams,
+  type ReverseGeocodingResponse,
   type SearchFilters,
   type SearchGeometryInput,
   type SearchIndexType,
+  reverseGeocode as sdkReverseGeocode,
   type TimeZoneRequest,
 } from "@tomtom-org/maps-sdk/services";
 import * as turf from "@turf/turf";
@@ -52,6 +55,7 @@ import {
   type GeocodeSearchParams,
   type NearbySearchParams,
   type PoiSearchParams,
+  type ReverseGeocodeSearchParams,
   type SearchAlongRouteParams,
 } from "../../schemas/deprecated/deprecatedSchemas";
 import { FaultError, IncorrectError, NotFoundError } from "../../types/types";
@@ -66,6 +70,7 @@ import {
   toGeographyTypes,
   toLanguage,
   toPOICategories,
+  toSupportedLanguage,
 } from "../shared/sdkInputs";
 import { getRoute } from "./routingService";
 
@@ -628,4 +633,46 @@ export async function searchAlongRoute(
       corridorWidthMeters: corridorWidth,
     },
   };
+}
+
+export type ReverseGeocodeOptions = Pick<
+  ReverseGeocodeSearchParams,
+  "language" | "view" | "radius" | "heading" | "entityType"
+>;
+
+/**
+ * Reverse geocodes coordinates to an address.
+ * @param position [longitude, latitude] (GeoJSON convention)
+ */
+export async function reverseGeocode(
+  position: Position,
+  options: ReverseGeocodeOptions = {}
+): Promise<ReverseGeocodingResponse> {
+  const callParams = tomtomCallParams();
+
+  logger.debug({ lng: position[0], lat: position[1] }, "Reverse geocoding via SDK");
+
+  if (options.entityType !== undefined && options.heading !== undefined) {
+    throw new IncorrectError("entityType ignores heading: give one or the other", {
+      entityType: options.entityType,
+      heading: options.heading,
+    });
+  }
+
+  const params: ReverseGeocodingParams = {
+    ...callParams,
+    position,
+  };
+
+  const language = toSupportedLanguage(options.language);
+  if (language) params.language = language;
+  if (options.view) params.geopoliticalView = options.view;
+  if (options.radius !== undefined) params.radiusMeters = options.radius;
+  if (options.heading !== undefined) params.heading = options.heading;
+  const geographyTypes = toGeographyTypes(options.entityType, "entityType");
+  if (geographyTypes) params.geographyTypes = geographyTypes;
+
+  return upstreamCall("tomtom-reverse-geocoding", (signal) =>
+    sdkReverseGeocode({ ...params, signal })
+  );
 }

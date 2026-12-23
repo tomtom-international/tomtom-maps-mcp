@@ -23,7 +23,7 @@ The model-visible tools answer a task, not an endpoint. There are seven:
 - `tomtom-plan-route` and `tomtom-get-traffic`;
 - `tomtom-dynamic-map` and `tomtom-data-viz`.
 
-The 1.6.14 tools they replace, and `tomtom-reverse-geocode` after 1.7.0, answer with a retired-tool error naming the replacement ([ADR 0010](0010-retired-tool-names-answer.md)).
+The 1.6.14 tools they replace answer with a retired-tool error naming the replacement ([ADR 0010](0010-retired-tool-names-answer.md)). `tomtom-reverse-geocode`, which `tomtom-locate-place` replaces after 1.7.1, is deprecated and hidden first ([ADR 0013](0013-replaced-tools-are-deprecated-first.md)).
 
 Where a tool looks is one input, `where`, chosen by `mode` (`within`, `nearby`, `alongRoute`, `maxDetour`, `global`); see *Scope* in [CONTEXT.md](../../CONTEXT.md). Every mode takes only its own fields, and an input a mode doesn't take is rejected rather than dropped.
 

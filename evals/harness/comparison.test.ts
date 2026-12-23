@@ -142,6 +142,7 @@ describe("toLegacyExpectation", () => {
       "tomtom-area-search",
       "tomtom-fuzzy-search",
       "tomtom-geocode",
+      "tomtom-reverse-geocode",
     ]);
   });
 

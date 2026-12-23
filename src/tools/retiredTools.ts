@@ -94,17 +94,6 @@ export const RETIRED_TOOLS: ReadonlyMap<string, RetiredTool> = new Map([
         "tomtom-get-app-data, with the tomtom-data-viz arguments; reload the app.",
     },
   ],
-  [
-    "tomtom-reverse-geocode",
-    {
-      lastRelease: "1.7.0",
-      replacedBy: ["tomtom-locate-place"],
-      message:
-        "tomtom-reverse-geocode was replaced by tomtom-locate-place, which names the address at a position given " +
-        "instead of a query: position stays as [longitude, latitude], radius becomes radiusMeters, and entityType, " +
-        "language and view stay. heading has no counterpart.",
-    },
-  ],
 ]);
 
 /**

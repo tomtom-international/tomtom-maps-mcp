@@ -30,6 +30,7 @@ import {
   tomtomGeocodeSearchSchema,
   tomtomNearbySearchSchema,
   tomtomPOISearchSchema,
+  tomtomReverseGeocodeSearchSchema,
   tomtomRoutingSchema,
   tomtomSearchAlongRouteSchema,
   tomtomTrafficSchema,
@@ -60,6 +61,7 @@ import {
   geocodeHandler,
   nearbySearchHandler,
   poiSearchHandler,
+  reverseGeocodeHandler,
   routingHandler,
   searchAlongRouteHandler,
   trafficHandler,
@@ -347,10 +349,19 @@ export const TOOL_REGISTRY = [
   }),
 
   // ---------------------------------------------------------------------------
-  // Deprecated and hidden: the tools release 1.6.16 listed, with their 1.6.16 contracts,
+  // Deprecated and hidden: the tools releases 1.6.16 and 1.7.1 listed, with their contracts there,
   // left out of tools/list but callable by name until every platform offers their
   // replacements (src/tools/deprecated/).
   // ---------------------------------------------------------------------------
+  toolEntry({
+    name: "tomtom-reverse-geocode",
+    title: "TomTom Reverse Geocode",
+    deprecated: { replacedBy: ["tomtom-locate-place"], hidden: true },
+    description: `${deprecationNotice(["tomtom-locate-place"])} Convert coordinates to addresses.`,
+    inputSchema: tomtomReverseGeocodeSearchSchema,
+    handler: reverseGeocodeHandler,
+    app: PLACES_AND_ROUTES_APP,
+  }),
   toolEntry({
     name: "tomtom-geocode",
     title: "TomTom Geocode",
