@@ -14,33 +14,15 @@
  * limitations under the License.
  */
 
-import { expect, type FrameLocator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import { expectMapDrawn, openHost, runTool, WEBGL_LAUNCH_OPTIONS } from "./fixtures/host";
 
 const AMSTERDAM = [4.9, 52.37];
 const LISBON = [-9.14, 38.72];
 
-test.use({ launchOptions: { args: ["--use-gl=angle", "--enable-unsafe-swiftshader"] } });
+test.use({ launchOptions: WEBGL_LAUNCH_OPTIONS });
 
 test.skip(!process.env.TOMTOM_API_KEY, "TOMTOM_API_KEY not set");
-
-async function openHost(page: Page, profile: string): Promise<void> {
-  await page.goto(`/?host=${profile}`);
-  await expect(page.getByTestId("server-badge")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId("tool-count")).toContainText("tools", { timeout: 30_000 });
-}
-
-async function runTool(
-  page: Page,
-  tool: string,
-  input?: Record<string, unknown>
-): Promise<FrameLocator> {
-  await page.getByTestId(`tool-item-${tool}`).click();
-  await expect(page.getByTestId("selected-tool-name")).toHaveText(tool.replace("tomtom-", ""));
-  if (input) await page.getByTestId("request-body-textarea").fill(JSON.stringify(input));
-  await page.getByTestId("run-button").click();
-  await expect(page.getByTestId("tab-map")).toBeVisible({ timeout: 60_000 });
-  return page.frameLocator('[data-testid="app-iframe"]').frameLocator("iframe");
-}
 
 /** The first status the app reports, drawn or failed, as the host page logs it. */
 async function appStatus(page: Page): Promise<unknown> {
@@ -50,11 +32,6 @@ async function appStatus(page: Page): Promise<unknown> {
   });
   const params = await message.args()[2]?.jsonValue();
   return params?.data;
-}
-
-async function expectMapDrawn(app: FrameLocator): Promise<void> {
-  await expect(app.locator("#sdk-map")).toHaveClass(/visible/, { timeout: 30_000 });
-  await expect(app.locator(".maplibregl-canvas")).toBeVisible();
 }
 
 test.describe("ChatGPT: workers only from blob: URLs", () => {

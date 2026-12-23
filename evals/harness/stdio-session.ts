@@ -39,7 +39,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
+import { type ClientOptions, Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { jsonSchema, type ToolSet, tool } from "ai";
@@ -138,14 +138,20 @@ export interface StdioSession {
  * baseline (via `EVAL_SERVER_ROOT`) to drive an older tool surface through the
  * identical client. Everything downstream — the agent loop, the corpus, the
  * judge — is unchanged, which is what makes the two reports comparable.
+ *
+ * `clientOptions` are the capabilities the client advertises: `APPS_CLIENT` gets the
+ * tool surface an MCP Apps host such as ChatGPT or Claude gets.
  */
-export async function openStdioSession(target: EvalTarget = TARGET): Promise<StdioSession> {
+export async function openStdioSession(
+  target: EvalTarget = TARGET,
+  clientOptions: ClientOptions = {}
+): Promise<StdioSession> {
   assertFreshBuild(target);
 
   const upstreamLog = join(mkdtempSync(join(tmpdir(), "tomtom-mcp-evals-")), "upstream.log");
   writeFileSync(upstreamLog, "");
 
-  const client = new McpClient({ name: "tomtom-mcp-evals", version: "1.0.0" });
+  const client = new McpClient({ name: "tomtom-mcp-evals", version: "1.0.0" }, clientOptions);
   const transport = new StdioClientTransport({
     command: "node",
     args: [
