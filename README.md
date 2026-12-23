@@ -473,6 +473,12 @@ ChatGPT and Claude cannot reach a local server, so `local` logs in through the t
 
 In CI it runs from `tomtom-internal/tomtom-mcp-infra` (workflow `oauth-e2e.yml`) on TomTom's self-hosted runners, because the workforce service account may only sign in from a TomTom IP and `tomtom-international` has no such runners. That private repository holds the account secrets and checks out `main` of this one. It runs on a schedule against `prod`, following every dev or prod image bump or `ulsEnv` change in that repository after the rollout, and on demand for either target. Every run posts to Slack only when the outcome changes.
 
+### Conversation end-to-end test
+
+`pnpm run test:e2e:conversation` checks what a user of an MCP Apps host gets from a prompt. For each prompt in `e2e/conversation.spec.ts`, a model gets the tool surface an MCP Apps host gets, from the build in `dist` over stdio, and answers it. The test asserts it called the expected tool. Then the spec host replays that exact call under the `chatgpt` and `claude` profiles and checks the map draws. The tool calls, the answer and one screenshot per host are saved in `test-results/`.
+
+It needs `TOMTOM_API_KEY` and one model provider from the evals (see `evals/README.md`), for example `AZURE_RESOURCE_NAME`, `AZURE_API_KEY` and `EVAL_MODEL_IDS=gpt-5.2`. It skips without them. Each run spends model tokens and API quota, so it has its own config, never retries, and stays out of `pnpm run test:e2e` and CI. Run `pnpm run test:e2e:setup` first.
+
 ### Protocol probe
 
 `pnpm run test:e2e:protocol` connects to the server over HTTP and checks what a client sees on the wire: every tool listed with its MCP app, every app resource served as an MCP app with its CSP, and only the usable tools, with no app parts, with `?apps=false`. The expected listing is the same table the in-process tests use (`src/appListings.ts`).

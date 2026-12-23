@@ -114,7 +114,7 @@ export function assertFreshBuild(target: EvalTarget): void {
 }
 
 export interface StdioSession {
-  /** The tool names the server actually advertises to a non-app client. */
+  /** The tool names the server actually advertises to this client. */
   readonly toolNames: readonly string[];
   /** Which checkout answered — carried into the report so a run is attributable. */
   readonly target: EvalTarget;

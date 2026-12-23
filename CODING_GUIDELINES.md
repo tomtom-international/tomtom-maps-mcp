@@ -203,6 +203,9 @@ below restates those. Everything here is a judgement Biome and `tsc` cannot make
 - **The evals (`evals/`) are the other exception**: a model is in the loop, and the capability benchmark and
   the scenarios over stdio call the live API, so a run needs a model key and costs money. They stay out of
   `pnpm test` and CI, which run only their offline tests (`pnpm test:evals`).
+- **The conversation e2e (`e2e/conversation.spec.ts`) combines both**: a model answers each prompt over the
+  live API, then the spec host replays the call. A run costs model tokens and about 12 API calls, so it has
+  its own config and stays out of `pnpm test:e2e` and CI.
 - **Assert, don't log.** A test whose body prints a response instead of expecting something is not a test.
 
 ## 9. Dependencies
